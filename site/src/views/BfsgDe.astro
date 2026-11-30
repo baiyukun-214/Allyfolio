@@ -1,0 +1,123 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHeader from '../components/PageHeader.astro';
+import Icon from '../components/Icon.astro';
+import { i18n } from '../i18n';
+import { BFSG_URL, BFSGV_URL, EAA_URL, DEQUE_URL, resourceSources, resources } from '../i18n/resources';
+import { bfsgDe as C, bfsgFaqs } from '../i18n/bfsg-de';
+
+const { t, l } = i18n(Astro.url.pathname);
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: bfsgFaqs.map((item) => ({
+    '@type': 'Question',
+    name: item.q,
+    acceptedAnswer: { '@type': 'Answer', text: item.a },
+  })),
+};
+const sources = resourceSources('bfsg');
+const relatedEn = (['eaa', 'microenterprise-exemption', 'en-301-549-wcag'] as const).map((k) => ({
+  href: l(`/${k}`),
+  label: `${resources.de[k].short} (EN)`,
+  icon: resources.de[k].icon,
+}));
+---
+<Base title={C.title} description={C.description} ogType="article">
+  <script type="application/ld+json" set:html={JSON.stringify(faqLd)} />
+  <PageHeader eyebrow={C.eyebrow} title={C.h1} lead={C.lead} updated={t.prose.updated} updatedLabel={t.prose.lastUpdated}>
+    <div class="mt-8 flex flex-wrap gap-3">
+      <a href={l('/free-scan')} class="btn btn-primary px-6">{C.scanCta}</a>
+      <a href={l('/fuer-agenturen')} class="btn btn-secondary px-6">{C.agenciesCta}</a>
+    </div>
+  </PageHeader>
+  <div class="mx-auto max-w-6xl px-4 py-14 grid gap-12 lg:grid-cols-12">
+    <div class="lg:col-span-8">
+      <p class="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><span class="shrink-0"><Icon name="info" /></span><span><strong>{C.disclaimerLabel}</strong> {C.disclaimer}</span></p>
+      <article class="mt-8 prose prose-slate max-w-none prose-headings:text-ink prose-headings:tracking-tight prose-h2:mt-10 prose-h3:mt-8 prose-a:text-brand-700 prose-p:text-muted prose-li:text-muted prose-strong:text-ink">
+        <h2>Was ist das BFSG – und wie hängt es mit der EAA zusammen?</h2>
+        <p>Das <a href={BFSG_URL}>Barrierefreiheitsstärkungsgesetz (BFSG)</a> setzt die <a href={EAA_URL}>Richtlinie (EU) 2019/882, den European Accessibility Act (EAA)</a>, in Deutschland um. Die technischen Einzelheiten stehen in der <a href={BFSGV_URL}>Verordnung zum Barrierefreiheitsstärkungsgesetz (BFSGV)</a>. Das Gesetz gilt seit dem <strong>28. Juni 2025</strong>.</p>
+        <p>Für deutsche Online-Shops und die Agenturen, die sie betreuen, ist das BFSG deshalb der zentrale nationale Rahmen: Es bestimmt, für welche Produkte und Verbraucherdienstleistungen Barrierefreiheitsanforderungen gelten, und verweist für die konkrete Ausgestaltung auf die BFSGV.</p>
+
+        <h2>Gilt das BFSG für meinen Online-Shop?</h2>
+        <p>Nach <strong>§ 1 BFSG</strong> gilt das Gesetz für bestimmte Produkte, die nach dem 28. Juni 2025 in Verkehr gebracht werden, und für bestimmte Dienstleistungen, die <strong>gegenüber Verbraucherinnen und Verbrauchern</strong> nach diesem Datum erbracht werden. Dazu gehören unter anderem Telekommunikationsdienste, Elemente von Personenverkehrsdiensten, Bankdienstleistungen für Verbraucherinnen und Verbraucher, E-Books und <strong>Dienstleistungen im elektronischen Geschäftsverkehr</strong>.</p>
+        <p>Dienstleistungen im elektronischen Geschäftsverkehr sind digitale Dienste, die über Websites oder mobile Anwendungen auf individuellen Abruf einer Verbraucherin oder eines Verbrauchers mit dem Ziel angeboten werden, einen Verbrauchervertrag zu schließen (§ 2 Nr. 26 BFSG). In der Praxis betrifft das die meisten Online-Shops und Online-Buchungsstrecken, die sich an Endkundinnen und Endkunden richten.</p>
+
+        <h3>Was das Gesetz nicht erfasst</h3>
+        <p>§ 1 Absatz 4 BFSG nimmt bestimmte Inhalte von Websites und Apps aus, zum Beispiel vor dem 28. Juni 2025 veröffentlichte vorab aufgezeichnete zeitbasierte Medien und Bürodateiformate, Online-Karten (wenn wesentliche Navigationsinformationen barrierefrei bereitgestellt werden), Inhalte Dritter, die das Unternehmen weder finanziert noch entwickelt noch kontrolliert, sowie archivierte Inhalte, die nach dem 28. Juni 2025 nicht aktualisiert wurden. Angebote, die sich nur an Unternehmen richten (B2B), sind keine Verbraucherdienstleistungen.</p>
+
+        <h3>Kleinstunternehmen</h3>
+        <p>§ 3 Absatz 3 BFSG: Die Barrierefreiheitsanforderung gilt nicht für Kleinstunternehmen, die Dienstleistungen anbieten oder erbringen. Ein Kleinstunternehmen (§ 2 Nr. 17) beschäftigt weniger als zehn Personen und hat entweder einen Jahresumsatz von höchstens 2 Millionen Euro oder eine Jahresbilanzsumme von höchstens 2 Millionen Euro. Eine genauere Einordnung finden Sie im <a href={l('/microenterprise-exemption')}>englischen Überblick zur Ausnahme für Kleinstunternehmen (EN)</a>. Die Ausnahme gilt für Dienstleistungen, nicht für Produkte.</p>
+
+        <h2>WCAG 2.1 AA und EN 301 549 als technischer Maßstab</h2>
+        <p>Die BFSGV stellt allgemeine Anforderungen an Dienstleistungen (§ 12), etwa Informationen über die Dienstleistung in barrierefreier Form bereitzustellen und Websites sowie Apps wahrnehmbar, bedienbar, verständlich und robust zu gestalten. Für den elektronischen Geschäftsverkehr gelten zusätzliche Anforderungen (§ 19), zum Beispiel barrierefreie Informationen zu Zahlungs- und Identifizierungsmethoden.</p>
+        <p>In der Praxis nutzen viele Unternehmen <a href={l('/en-301-549-wcag')}>EN 301 549 und die WCAG (EN)</a> als technischen Maßstab. <strong>EN 301 549 V3.2.1</strong> enthält <strong>WCAG 2.1 AA</strong>. Neuere Fassungen der Norm nähern sich WCAG 2.2 an; nicht jede Fassung ist bereits im Amtsblatt der EU genannt. Die Normen helfen Teams, Anforderungen operationalisierbar zu machen. Sie ersetzen keine rechtliche Bewertung Ihres Angebots.</p>
+
+        <h2>Was kontinuierliche automatisierte Prüfungen leisten – und wo ihre Grenzen liegen</h2>
+        <p>Automatisierte Tests finden typische, maschinell erkennbare Fehler: fehlende Beschriftungen, unzureichenden Farbkontrast, falsche Überschriftenebenen oder häufige ARIA-Fehler. Sie eignen sich deshalb gut für eine regelmäßige Überwachung, etwa nach einem Relaunch oder einer Änderung am Checkout.</p>
+        <p>Sie decken aber nur einen Teil der Barrieren ab. Nach einer <a href={DEQUE_URL}>Untersuchung von Deque</a> finden automatisierte Prüfungen rund <strong>57&nbsp;%</strong> der Barrierefreiheitsprobleme. Der Rest – etwa aussagekräftige Alternativtexte, eine sinnvolle Fokusreihenfolge oder verständliche Inhalte – braucht eine Bewertung durch Menschen. Ein automatisierter Scan ist kein vollständiges Audit und keine rechtliche Bewertung. Lesen Sie dazu auch, <a href={l('/blog/what-automated-accessibility-testing-cant-catch')}>was automatisierte Tests nicht finden (EN)</a>.</p>
+
+        <h2>Warum Overlay-Widgets nicht ausreichen</h2>
+        <p>Overlay-Widgets legen eine zusätzliche Schicht über die bestehende Website und versprechen oft, Barrieren „auf Knopfdruck“ zu mindern. In der Praxis beheben sie typischerweise nicht die Ursachen im Code. Fehlende Labels, unzureichender Kontrast oder eine unklare Tastaturbedienung bleiben auf der Seite selbst bestehen – und genau diese Seite prüft eine Aufsicht oder eine Nutzerin mit assistiver Technik.</p>
+        <p>Ein Widget ersetzt weder die Arbeit an der Website noch die nötige manuelle Bewertung. Allyfolio verkauft kein Overlay-Widget. Mehr dazu im Artikel <a href={l('/blog/why-accessibility-overlays-dont-work')}>Why accessibility overlays don’t work (EN)</a>.</p>
+
+        <h2>Was Agenturen tun können</h2>
+        <p>Viele Shops lassen ihre Website von einer Agentur betreuen. Dann helfen klare Zuständigkeiten, wiederholbare Prüfungen und Berichte, die Kundinnen und Kunden nachvollziehen können. Im <strong>Agency-Tarif (99&nbsp;€/Monat, zzgl. MwSt.)</strong> kann eine Agentur bis zu 15 Kundenwebsites überwachen, <strong>White-Label-PDF-Berichte</strong> im eigenen Branding erstellen, Websites in Kunden-Arbeitsbereiche gruppieren und zeitgesteuerte Berichte auch auf Deutsch versenden. App und Daten werden in Deutschland gehostet (Hetzner, Falkenstein). Innerhalb von 30 Tagen nach jeder Zahlung ist auf Anfrage eine volle Rückerstattung möglich.</p>
+        <p>Zwei deutsche Beispielberichte – erzeugt mit derselben Vorlage wie Kundenberichte, nur mit Beispieldaten – stehen zum Herunterladen bereit. Der White-Label-Beispielbericht entspricht dem Agency-Tarif.</p>
+      </article>
+
+      <section aria-labelledby="bfsg-samples" class="mt-12 rounded-2xl border border-slate-200 bg-white p-8">
+        <h2 id="bfsg-samples" class="text-xl font-semibold text-ink">Beispielberichte</h2>
+        <div class="mt-5 flex flex-wrap gap-3">
+          <a href="/samples/allyfolio-beispielbericht-de.pdf" class="btn btn-secondary">{C.sampleStd}</a>
+          <a href="/samples/allyfolio-whitelabel-beispielbericht-de.pdf" class="btn btn-secondary">{C.sampleWl}</a>
+        </div>
+      </section>
+
+      <section aria-labelledby="bfsg-faq" class="mt-12">
+        <h2 id="bfsg-faq" class="text-2xl font-bold tracking-tight text-ink">{C.faqH}</h2>
+        <div class="mt-6 space-y-4">
+          {bfsgFaqs.map((item) => (
+            <details class="rounded-2xl border border-slate-200 bg-white p-5">
+              <summary class="cursor-pointer font-semibold text-ink">{item.q}</summary>
+              <p class="mt-3 text-muted leading-relaxed">{item.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="bfsg-cta" class="mt-12 rounded-2xl bg-brand-50 border border-brand-200 p-8">
+        <h2 id="bfsg-cta" class="text-xl font-semibold text-ink">Nächste Schritte</h2>
+        <p class="mt-2 text-muted">Prüfen Sie eine einzelne Seite kostenlos, oder sehen Sie, was der Agency-Tarif für Kundenteams leistet. Allyfolio ist ein Werkzeug für Tests und Dokumentation, keine Rechtsberatung.</p>
+        <div class="mt-5 grid grid-cols-1 sm:flex gap-3">
+          <a href={l('/free-scan')} class="btn btn-primary">{C.scanCta}</a>
+          <a href={l('/fuer-agenturen')} class="btn btn-secondary">{C.agenciesCta}</a>
+        </div>
+      </section>
+    </div>
+    <aside class="lg:col-span-4 space-y-8">
+      <nav aria-labelledby="bfsg-related" class="rounded-2xl border border-slate-200 bg-white p-6">
+        <h2 id="bfsg-related" class="font-semibold text-ink">{C.relatedH}</h2>
+        <ul class="mt-4 space-y-3 text-sm">
+          {relatedEn.map((item) => (
+            <li class="flex items-start gap-2.5">
+              <span class="text-brand-500"><Icon name={item.icon} /></span>
+              <a class="text-brand-700 underline underline-offset-4" href={item.href} hreflang="en">{item.label}</a>
+            </li>
+          ))}
+          <li class="flex items-start gap-2.5">
+            <span class="text-brand-500"><Icon name="layers" /></span>
+            <a class="text-brand-700 underline underline-offset-4" href={l('/fuer-agenturen')}>{C.agenciesCta}</a>
+          </li>
+        </ul>
+      </nav>
+      <section aria-labelledby="bfsg-sources" class="rounded-2xl border border-slate-200 bg-white p-6">
+        <h2 id="bfsg-sources" class="font-semibold text-ink">{C.sourcesH}</h2>
+        <ul class="mt-4 space-y-3 text-sm">
+          {sources.map(([label, href]) => <li><a class="text-brand-700 underline underline-offset-4 break-words" href={href}>{label}</a></li>)}
+          <li><a class="text-brand-700 underline underline-offset-4 break-words" href={DEQUE_URL}>Deque: Abdeckung automatisierter Tests</a></li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+</Base>

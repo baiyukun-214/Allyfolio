@@ -434,7 +434,7 @@ ${NOTE('/privacy')}
 <h2>Konten</h2>
 <p>Wenn Sie ein Konto anlegen, verarbeiten wir Ihre E-Mail-Adresse, Ihren Namen (optional), einen Passwort-Hash (niemals das Passwort selbst), Ihre Sprache, Team-Mitgliedschaften, Einladungen und Anmeldesitzungen, um den Dienst zu erbringen (Art. 6 Abs. 1 lit. b DSGVO). Sie können alle diese Daten in den Einstellungen als Datei herunterladen („Meine Daten herunterladen“) und Ihr Konto dort jederzeit löschen.</p>
 <h2>Scan-Daten</h2>
-<p>Für überwachte Websites speichern wir die Adresse der Website, den Inhaberschaftsnachweis, die gescannten Seiten, die gefundenen Probleme (einschließlich kurzer HTML-Ausschnitte der betroffenen Elemente) sowie die von Ihnen erstellten Berichte und Erklärungsentwürfe. Gescannte Seiten können zufällig personenbezogene Daten enthalten, die auf Ihrer Website veröffentlicht sind; für diese Inhalte sind Sie verantwortlich, und wir verarbeiten sie in Ihrem Auftrag gemäß unserem <a href="/dpa" hreflang="en">Auftragsverarbeitungsvertrag (Englisch)</a>. Die Scan-Historie wird 12 Monate (Starter) bzw. 24 Monate (Business, Agency) gespeichert und danach gelöscht – oder früher, wenn Sie eine Website oder Ihr Konto löschen.</p>
+<p>Für überwachte Websites speichern wir die Adresse der Website, den Inhaberschaftsnachweis, die gescannten Seiten, die gefundenen Probleme (einschließlich kurzer HTML-Ausschnitte der betroffenen Elemente) sowie die von Ihnen erstellten Berichte und Erklärungsentwürfe. Gescannte Seiten können zufällig personenbezogene Daten enthalten, die auf Ihrer Website veröffentlicht sind; für diese Inhalte sind Sie verantwortlich, und wir verarbeiten sie in Ihrem Auftrag gemäß unserem <a href="/de/avv">Auftragsverarbeitungsvertrag (AVV)</a>. Die Scan-Historie wird 12 Monate (Starter) bzw. 24 Monate (Business, Agency) gespeichert und danach gelöscht – oder früher, wenn Sie eine Website oder Ihr Konto löschen.</p>
 <h2>Abrechnung</h2>
 <p>Zahlungen, Rechnungen und EU-Umsatzsteuer wickelt <strong>Paddle.com Market Ltd</strong> (Vereinigtes Königreich) als Merchant of Record ab. Unser Bestellprozess wird von unserem Online-Wiederverkäufer Paddle.com durchgeführt: Paddle ist Verkäufer, erhebt die Zahlungsdaten, stellt Rechnungen aus und kümmert sich um die Umsatzsteuer. Paddle verarbeitet Ihre Zahlungs- und Abrechnungsdaten als eigenständiger Verantwortlicher nach seiner eigenen Datenschutzerklärung. Wir erhalten Ihre Kunden- und Abonnement-IDs, Tarif, Status und Abrechnungszeitraum, nicht aber Ihre Kartendaten.</p>
 <h2>E-Mail</h2>
@@ -490,7 +490,7 @@ ${NOTE('/terms')}
 <li>Für Bußgelder, Ansprüche oder Abmahnungen Dritter, die sich auf die Barrierefreiheit Ihrer Website stützen, haften wir nicht, es sei denn, sie beruhen auf Vorsatz oder grober Fahrlässigkeit unsererseits.</li>
 </ul>
 <h2>8. Datenschutz</h2>
-<p>Siehe die <a href="/de/privacy">Datenschutzerklärung</a>. Soweit wir personenbezogene Daten in Ihrem Auftrag verarbeiten (zum Beispiel Inhalte gescannter Seiten), gilt der <a href="/dpa" hreflang="en">Auftragsverarbeitungsvertrag (Englisch)</a>.</p>
+<p>Siehe die <a href="/de/privacy">Datenschutzerklärung</a>. Soweit wir personenbezogene Daten in Ihrem Auftrag verarbeiten (zum Beispiel Inhalte gescannter Seiten), gilt der <a href="/de/avv">Auftragsverarbeitungsvertrag (AVV)</a>.</p>
 <h2>9. Kündigung und Sperrung</h2>
 <p>Sie können Ihr Konto jederzeit in den Einstellungen löschen; ein aktives Abonnement wird dabei gleichzeitig gekündigt. Wir dürfen Konten sperren oder kündigen bei erheblichen oder wiederholten Verstößen gegen diese Bedingungen (insbesondere Abschnitt 4), bei Zahlungsverzug oder bei einem Betrugs- oder Sicherheitsrisiko.</p>
 <h2>10. Geistiges Eigentum</h2>
@@ -499,6 +499,40 @@ ${NOTE('/terms')}
 <p>Fragen zu diesen Bedingungen, Ihrem Konto oder einem Kauf: ${MAIL}.</p>
 <h2>12. Schlussbestimmungen</h2>
 <p>Es gilt deutsches Recht unter Ausschluss des UN-Kaufrechts (CISG). Gerichtsstand für Kaufleute ist der Sitz des Anbieters. Sollte eine Bestimmung unwirksam sein, bleiben die übrigen Bestimmungen wirksam.</p>` },
+  dpa: { eyebrow: 'legal', title: 'Auftragsverarbeitungsvertrag (AVV)', description: 'Muster-Auftragsverarbeitungsvertrag (Art. 28 DSGVO) zwischen Allyfolio-Kunden und Allyfolio für personenbezogene Daten, die auf gescannten, öffentlich erreichbaren Webseiten veröffentlicht sind.', html: `
+${NOTE('/dpa')}
+<p><em>Muster.</em> Dieser Vertrag nach Art. 28 DSGVO gilt zwischen Ihnen als Kunden („Verantwortlicher“) und der Xiamen Miaoerduo Trading Co., Ltd. (厦门妙尔多商贸有限公司), Room 907, No. 221 Jiahe Road, Siming District, Xiamen, Fujian, China (siehe <a href="/de/imprint">Impressum</a>; „Auftragsverarbeiter“), wenn Sie Allyfolio nutzen. Er wird Bestandteil des Vertrags, wenn Sie die <a href="/de/terms">Nutzungsbedingungen</a> akzeptieren. Wenn Sie eine unterschriebene und gestempelte Fassung benötigen, schreiben Sie an ${MAIL}.</p>
+<p>Allyfolio prüft nur öffentlich erreichbare Webseiten, deren Inhaberschaft Sie bestätigt haben, beziehungsweise – beim kostenlosen Einzelscan – die von Ihnen angegebene öffentliche Seite. Allyfolio greift nicht auf Kundenkonten, Formulareingaben, interne Datenbanken oder nicht öffentliche Bereiche zu und erhebt nicht gezielt personenbezogene Daten von Endkundinnen und Endkunden. Auf öffentlich zugänglichen Seiten können jedoch zufällig veröffentlichte personenbezogene Daten erscheinen; diese verarbeitet der Auftragsverarbeiter ausschließlich im Auftrag des Verantwortlichen, wie unten beschrieben.</p>
+<p>Die Allyfolio-App, ihre Datenbank und Backups laufen auf Servern der Hetzner Online GmbH in Falkenstein, Deutschland (EU). Die Website allyfolio.com und der eingehende Verkehr können über das Edge-Netzwerk von Cloudflare ausgeliefert werden. Zahlungen, Rechnungen und die EU-Umsatzsteuer wickelt <strong>Paddle.com Market Ltd</strong> als Merchant of Record ab und handelt dabei als eigenständiger Verantwortlicher (nicht als Unterauftragsverarbeiter nach diesem Vertrag; siehe <a href="/de/privacy">Datenschutzerklärung</a>).</p>
+<h2>1. Gegenstand, Dauer und Art der Verarbeitung</h2>
+<p>Der Auftragsverarbeiter scannt Webseiten, die der Verantwortliche bestätigt hat, speichert die Ergebnisse und erstellt Berichte für den Verantwortlichen. Die Verarbeitung dauert so lange wie der Vertrag, zuzüglich der unten genannten Speicherfristen.</p>
+<h2>2. Arten von Daten und betroffene Personen</h2>
+<ul>
+<li>Personenbezogene Daten, die zufällig auf den gescannten, öffentlich erreichbaren Seiten veröffentlicht sind (zum Beispiel Namen, E-Mail-Adressen oder Fotos von Mitarbeitenden oder anderen Personen) und in HTML-Ausschnitten, Screenshots oder Seitentiteln der Scan-Ergebnisse erscheinen.</li>
+<li>E-Mail-Adressen und Namen von Teammitgliedern, die der Verantwortliche einlädt.</li>
+</ul>
+<h2>3. Weisungen</h2>
+<p>Der Auftragsverarbeiter verarbeitet die Daten nur auf dokumentierte Weisung des Verantwortlichen – die Konfiguration von Websites, Prüfungen, Berichten und Team im Dashboard –, sofern das Recht der EU oder eines Mitgliedstaats nichts anderes verlangt.</p>
+<h2>4. Vertraulichkeit</h2>
+<p>Alle Personen mit Zugang zu den Daten sind zur Vertraulichkeit verpflichtet.</p>
+<h2>5. Sicherheit (Art. 32 DSGVO)</h2>
+<ul>
+<li>Hosting in Deutschland (Hetzner, Falkenstein); verschlüsselte Verbindungen (TLS) für jeden Zugriff.</li>
+<li>Zugang zum Dashboard nur nach Anmeldung; Passwörter als gesalzene Hashes gespeichert; Sitzungen können beendet werden; Links zum Zurücksetzen des Passworts sind einmalig verwendbar und laufen nach 60 Minuten ab.</li>
+<li>Strikte Trennung der Kundendaten nach Team; Bestätigung der Inhaberschaft vor Website-Prüfungen.</li>
+<li>Der Scanner ist durch einen Egress-Proxy von internen Netzen getrennt und lässt nur öffentliche Adressen zu.</li>
+<li>Tägliche Backups mit begrenzter Aufbewahrung; nachvollziehbare, hash-verkettete Scan-Historie, wobei die jeweils neuesten Ketten-Hashes einmal täglich außerhalb des Standorts gespeichert werden.</li>
+</ul>
+<h2>6. Unterauftragsverarbeiter</h2>
+<p>Der Verantwortliche stimmt den folgenden Unterauftragsverarbeitern zu: Hetzner Online GmbH (Hosting, Falkenstein, Deutschland); Resend (Transaktions-E-Mails, EU-Region); Cloudflare, Inc. (DNS und eingehende E-Mail). Der Auftragsverarbeiter informiert den Verantwortlichen über beabsichtigte Änderungen mindestens 30 Tage im Voraus per E-Mail; der Verantwortliche kann aus wichtigem Grund widersprechen und kündigen.</p>
+<h2>7. Unterstützung</h2>
+<p>Der Auftragsverarbeiter unterstützt den Verantwortlichen bei der Beantwortung von Betroffenenanfragen und bei der Erfüllung seiner Pflichten nach Art. 32–36 DSGVO, soweit die Art der Verarbeitung es zulässt. Daten können jederzeit aus dem Dashboard exportiert werden.</p>
+<h2>8. Verletzungen des Schutzes personenbezogener Daten</h2>
+<p>Der Auftragsverarbeiter benachrichtigt den Verantwortlichen unverzüglich und nach Möglichkeit innerhalb von 48 Stunden, nachdem er von einer Verletzung des Schutzes personenbezogener Daten Kenntnis erlangt hat, die Daten des Verantwortlichen betrifft.</p>
+<h2>9. Löschung und Rückgabe</h2>
+<p>Am Ende des Vertrags oder wenn der Verantwortliche eine Website oder das Konto löscht, löscht der Auftragsverarbeiter die Daten. Backups werden innerhalb von 30 Tagen überschrieben. Vor der Löschung kann der Verantwortliche die Daten exportieren.</p>
+<h2>10. Prüfungen</h2>
+<p>Der Auftragsverarbeiter stellt die Informationen bereit, die nötig sind, um die Erfüllung der Pflichten nach Art. 28 DSGVO nachzuweisen, und ermöglicht angemessene Prüfungen, in der Regel durch schriftliche Auskünfte, mit einer Ankündigungsfrist von mindestens 30 Tagen.</p>` },
   imprint: { eyebrow: 'legal', title: 'Impressum', description: 'Impressum (Anbieterkennzeichnung) für allyfolio.com.', html: `
 <p><strong>Diese Übersetzung dient nur zur Information. Maßgeblich ist die englische Fassung.</strong> <a href="/imprint" hreflang="en">Zur englischen Fassung</a></p>
 <h2>Anbieter</h2>
