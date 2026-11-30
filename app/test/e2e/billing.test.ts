@@ -362,3 +362,36 @@ test('plan carry: /signup?plan= → signup/login → that plan\'s checkout on Bi
   const z = client(app);
   r = await z.req('GET', '/signup?plan=starter&lang=zh-CN'); assert.match(r.body, /注册后将直接进入入门版的结账页面/);
 });
+
+test('Cancel subscription shows a confirmation dialog and does not cancel until POST', async () => {
+  const c = client(app);
+  await c.post('/signup', { email: 'cancelui@example.com', password: 'correct horse battery' }, '/signup');
+  const tid = db.get("SELECT t.id FROM teams t JOIN memberships m ON m.team_id = t.id JOIN users u ON u.id = m.user_id WHERE u.email = 'cancelui@example.com'").id;
+  db.run("UPDATE teams SET plan = 'starter', billing_subscription_id = 'sub_1', billing_customer_id = 'ctm_1', subscription_status = 'active', current_period_end = '2026-12-23T13:50:07.000Z' WHERE id = ?", tid);
+  const cancelCalls = () => calls.filter((x) => String(x.path).includes('/subscriptions/') && String(x.path).endsWith('/cancel'));
+  const before = cancelCalls().length;
+  let r = await c.req('GET', '/app/billing');
+  assert.match(r.body, /id="cancel-sub-open"[^>]*data-open-dialog="cancel-sub-dialog"/);
+  assert.match(r.body, /href="\/app\/billing\/cancel"[^>]*id="cancel-sub-open"/);
+  assert.match(r.body, /<dialog id="cancel-sub-dialog"[^>]*role="dialog"[^>]*aria-modal="true"/);
+  assert.match(r.body, /Cancel this subscription\?/);
+  assert.match(r.body, /Keep subscription/);
+  assert.match(r.body, /Yes, cancel subscription/);
+  assert.match(r.body, /The cancellation takes effect on /);
+  assert.match(r.body, /23 Dec 2026/);
+  assert.doesNotMatch(r.body, /<form method="post" action="\/app\/billing\/cancel"><input[^>]*name="_csrf"[^>]*>\s*<button class="btn btn-danger" type="submit">Cancel subscription/);
+  assert.equal(cancelCalls().length, before, 'rendering Billing does not cancel');
+  r = await c.req('GET', '/app/billing/cancel');
+  assert.equal(r.statusCode, 200);
+  assert.match(r.body, /Cancel this subscription\?/);
+  assert.match(r.body, /Keep subscription/);
+  assert.match(r.body, /href="\/app\/billing"/);
+  assert.match(r.body, /method="post" action="\/app\/billing\/cancel"/);
+  assert.match(r.body, /23 Dec 2026/);
+  assert.equal(cancelCalls().length, before, 'GET confirmation page does not cancel');
+  r = await c.req('GET', '/app/billing?lang=zh-CN');
+  assert.match(r.body, /确认取消订阅？/);
+  assert.match(r.body, /保留订阅/);
+  assert.match(r.body, /确认取消订阅</);
+  assert.equal(cancelCalls().length, before);
+});

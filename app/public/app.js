@@ -88,3 +88,36 @@
     try { el.textContent = new Intl.DateTimeFormat(el.dataset.locale || document.documentElement.lang || undefined, opts).format(d); el.title = d.toISOString(); } catch {}
   });
 })();
+
+// Accessible confirmation dialogs (<dialog> + data-open-dialog). Opening never submits; only the confirm button posts.
+(() => {
+  const canModal = (el) => el && typeof el.showModal === 'function';
+  const armSubmit = (form) => {
+    if (!form || form.dataset.dialogArmed) return;
+    form.dataset.dialogArmed = '1';
+    form.addEventListener('submit', (e) => {
+      const sub = form.querySelector('[data-dialog-submit]');
+      if (!sub) return;
+      if (sub.getAttribute('aria-busy') === 'true') { e.preventDefault(); return; }
+      sub.setAttribute('aria-busy', 'true');
+      sub.disabled = true;
+      const label = sub.getAttribute('data-busy-label');
+      if (label) sub.textContent = label;
+      form.querySelectorAll('[data-dialog-close]').forEach((b) => { b.disabled = true; });
+      const dialog = form.closest('dialog');
+      if (dialog) dialog.dataset.busy = '1';
+    });
+  };
+  document.querySelectorAll('form[data-dialog-form]').forEach(armSubmit);
+  document.querySelectorAll('[data-open-dialog]').forEach((btn) => {
+    const dialog = document.getElementById(btn.getAttribute('data-open-dialog'));
+    if (!canModal(dialog)) return;
+    armSubmit(dialog.querySelector('form[data-dialog-form]'));
+    btn.addEventListener('click', (e) => { e.preventDefault(); dialog.showModal(); });
+    dialog.addEventListener('click', (e) => {
+      if (dialog.dataset.busy) return;
+      if (e.target === dialog || e.target.closest('[data-dialog-close]')) { e.preventDefault(); dialog.close(); }
+    });
+    dialog.addEventListener('cancel', (e) => { if (dialog.dataset.busy) e.preventDefault(); });
+  });
+})();

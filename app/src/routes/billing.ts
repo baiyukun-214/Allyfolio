@@ -15,6 +15,29 @@ import { PLAN_COOKIE, carriedPlan } from './auth.ts';
 const codeMatches = (v: unknown) => { const P = config.billing.paddle; return !!(P.discountCodeId && P.discountCode && String(v ?? '').trim().toUpperCase() === P.discountCode); };
 const eur = (c: number) => `€${(c / 100).toFixed(0)}`;
 
+/** Period-end cancel confirmation (dialog on Billing, plus a no-JS confirmation page). Does not change cancel semantics. */
+function cancelPeriodCopy(B: ReturnType<typeof tr>['bill'], l: ReturnType<typeof loc>, periodEnd?: string | null) {
+  return periodEnd
+    ? html`${B.cancelConfirmLeadOn[0]}${localTime(periodEnd, l, 'date')}${B.cancelConfirmLeadOn[1]}`
+    : B.cancelConfirmLead;
+}
+function cancelControls(req: any, B: ReturnType<typeof tr>['bill'], l: ReturnType<typeof loc>, periodEnd?: string | null) {
+  const desc = cancelPeriodCopy(B, l, periodEnd);
+  return html`
+    <a class="btn btn-danger" href="/app/billing/cancel" id="cancel-sub-open" data-open-dialog="cancel-sub-dialog" aria-haspopup="dialog" aria-controls="cancel-sub-dialog">${B.cancel}</a>
+    <dialog id="cancel-sub-dialog" class="af-dialog" role="dialog" aria-modal="true" aria-labelledby="cancel-sub-title" aria-describedby="cancel-sub-desc">
+      <form method="post" action="/app/billing/cancel" class="af-dialog-panel" data-dialog-form>
+        ${csrfField(req)}
+        <h2 id="cancel-sub-title">${B.cancelConfirmTitle}</h2>
+        <p id="cancel-sub-desc">${desc}</p>
+        <div class="af-dialog-actions">
+          <button type="button" class="btn btn-secondary" data-dialog-close>${B.cancelKeep}</button>
+          <button type="submit" class="btn btn-danger" data-dialog-submit data-busy-label="${B.cancelConfirmBusy}">${B.cancelConfirm}</button>
+        </div>
+      </form>
+    </dialog>`;
+}
+
 /**
  * Return from Paddle checkout (?txn=<transaction id>): read the transaction and its subscription from the Paddle API and apply
  * them, so local sandbox checkout works without a reachable webhook. Idempotent with the webhook (state updates are absolute,
@@ -48,7 +71,7 @@ export async function billingRoutes(app: FastifyInstance) {
           ${t.oneoff_credits ? html`<p class="small">${B.credits}: <strong>${t.oneoff_credits}</strong></p>` : ''}
           <div class="row">
           ${owner && t.billing_customer_id && ready ? html`<form method="post" action="/app/billing/portal">${csrfField(req)}<button class="btn btn-secondary" type="submit">${B.portal}</button></form>` : ''}
-          ${owner && t.billing_subscription_id && !t.cancel_at && ready ? html`<form method="post" action="/app/billing/cancel">${csrfField(req)}<button class="btn btn-danger" type="submit">${B.cancel}</button></form>` : ''}
+          ${owner && t.billing_subscription_id && !t.cancel_at && ready ? cancelControls(req, B, l, t.current_period_end) : ''}
           </div>
           ${owner && t.billing_subscription_id && !t.cancel_at ? html`<p class="small muted">${B.cancelHint}</p>` : ''}
         </div>
@@ -97,7 +120,7 @@ export async function billingRoutes(app: FastifyInstance) {
         ${t.oneoff_credits ? html`<p class="small">${B.credits}: <strong>${t.oneoff_credits}</strong></p>` : ''}
         <div class="row">
         ${owner && t.billing_customer_id && ready ? html`<form method="post" action="/app/billing/portal">${csrfField(req)}<button class="btn btn-secondary" type="submit">${B.portal}</button></form>` : ''}
-        ${owner && t.billing_subscription_id && !t.cancel_at && ready ? html`<form method="post" action="/app/billing/cancel">${csrfField(req)}<button class="btn btn-danger" type="submit">${B.cancel}</button></form>` : ''}
+        ${owner && t.billing_subscription_id && !t.cancel_at && ready ? cancelControls(req, B, l, t.current_period_end) : ''}
         </div>
         ${owner && t.billing_subscription_id && !t.cancel_at ? html`<p class="small muted">${B.cancelHint}</p>` : ''}
       </div>
@@ -160,6 +183,26 @@ export async function billingRoutes(app: FastifyInstance) {
       const pv = await changePlan(ctx.team, to);
       return back(reply, '/app/billing', 'ok', pv.kind === 'upgrade' ? B.upgraded(Tx.plans[to], eur(pv.chargeCents)) : pv.kind === 'downgrade' ? B.downFrom(Tx.plans[to], fmtDay(pv.effectiveAt, l)) : B.noChange);
     } catch (e: any) { if (e instanceof LimitError) return back(reply, '/app/billing', 'err', e.msg(l)); req.log.error(e); return back(reply, '/app/billing', 'err', B.changeFail); }
+  });
+
+  app.get('/app/billing/cancel', async (req, reply) => {
+    const ctx = requireUser(req, reply); if (!ctx) return;
+    const l = loc(req, ctx), B = tr(l).bill;
+    if (ctx.team.comped) return back(reply, '/app/billing', 'err', B.comped);
+    if (ctx.role !== 'owner' || !ctx.team.billing_subscription_id) return back(reply, '/app/billing', 'err', B.noSub);
+    if (ctx.team.cancel_at) return reply.redirect('/app/billing', 303);
+    const desc = cancelPeriodCopy(B, l, ctx.team.current_period_end);
+    return render(reply, ctx, { title: B.cancelConfirmTitle, current: '/app/billing', body: html`
+      <h1>${B.cancelConfirmTitle}</h1>
+      <div class="card narrow">
+        <p>${desc}</p>
+        <div class="row">
+          <a class="btn btn-secondary" href="/app/billing">${B.cancelKeep}</a>
+          <form method="post" action="/app/billing/cancel" data-dialog-form>${csrfField(req)}
+            <button class="btn btn-danger" type="submit" data-dialog-submit data-busy-label="${B.cancelConfirmBusy}">${B.cancelConfirm}</button>
+          </form>
+        </div>
+      </div>` });
   });
 
   app.post('/app/billing/cancel', async (req, reply) => {
