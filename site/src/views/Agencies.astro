@@ -4,6 +4,7 @@ import PageHeader from '../components/PageHeader.astro';
 import Icon from '../components/Icon.astro';
 import { i18n } from '../i18n';
 import { APP_LIVE, appLink } from '../lib/api';
+import WeitereLeitfaeden from '../components/WeitereLeitfaeden.astro';
 const { t, l } = i18n(Astro.url.pathname);
 const A = t.agenciesPage;
 const icons = ['layers', 'file', 'users', 'clock', 'globe', 'ticket'];
@@ -46,4 +47,5 @@ const cta = APP_LIVE ? `${appLink('/signup', 'de')}&plan=agency` : l('/#waitlist
       <a href={cta} class="btn btn-primary mt-8 px-6">{A.cta}</a>
     </div>
   </section>
+  <WeitereLeitfaeden />
 </Base>

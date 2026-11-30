@@ -13,9 +13,14 @@ const { lang, t } = i18n(Astro.url.pathname);
 const site = Astro.site ?? new URL('https://allyfolio.com');
 const base = basePath(Astro.url.pathname);
 const canonical = new URL(localize(base, lang), site).href;
-// hreflang only for EN/DE pairs (x-default = EN). /zh pages are noindex and carry no alternates.
+// EN/DE pairs: x-default = English. DE-only pages (no English twin): hreflang de + x-default point at this page.
+// /zh pages are noindex and carry no alternates.
 const paired = hasTranslation && lang !== 'zh-CN' && hasDe(base);
-const alternates = paired ? (['en', 'de'] as const).map((l) => ({ l, href: new URL(localize(base, l), site).href })) : [];
+const alternates = paired
+  ? (['en', 'de'] as const).map((l) => ({ l, href: new URL(localize(base, l), site).href }))
+  : (!hasTranslation && lang === 'de')
+    ? [{ l: 'de' as const, href: canonical }]
+    : [];
 const robots = lang === 'zh-CN' ? 'noindex' : noindex ? 'noindex, follow' : '';
 const ogAlt = lang === 'zh-CN' ? 'en_GB' : paired ? (lang === 'de' ? 'en_GB' : 'de_DE') : '';
 const fullTitle = title === 'Allyfolio' ? t.meta.siteTitle : `${title} | Allyfolio`;
