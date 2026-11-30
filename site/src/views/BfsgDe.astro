@@ -5,6 +5,7 @@ import Icon from '../components/Icon.astro';
 import { i18n } from '../i18n';
 import { BFSG_URL, BFSGV_URL, EAA_URL, DEQUE_URL, resourceSources, resources } from '../i18n/resources';
 import { bfsgDe as C, bfsgFaqs } from '../i18n/bfsg-de';
+import WeitereLeitfaeden from '../components/WeitereLeitfaeden.astro';
 
 const { t, l } = i18n(Astro.url.pathname);
 const faqLd = {
@@ -120,4 +121,5 @@ const relatedEn = (['eaa', 'microenterprise-exemption', 'en-301-549-wcag'] as co
       </section>
     </aside>
   </div>
+  <WeitereLeitfaeden />
 </Base>

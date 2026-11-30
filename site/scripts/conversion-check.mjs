@@ -45,7 +45,7 @@ must(html('de/blog.html'), /lang="de"/, 'de blog lang');
 // Sitemap: new DE paths in, /zh out
 const smFiles = readdirSync(root).filter((f) => f.startsWith('sitemap') && f.endsWith('.xml'));
 const sitemap = smFiles.map((f) => readFileSync(resolve(root, f), 'utf8')).join('\n');
-for (const path of ['/de/fuer-agenturen', '/de/features', '/de/blog', '/de/avv', '/de/bfsg', '/dpa', '/bfsg', '/samples/allyfolio-beispielbericht-de.pdf']) {
+for (const path of ['/de/fuer-agenturen', '/de/features', '/de/blog', '/de/avv', '/de/bfsg', '/de/bfsg-check', '/de/shopware-barrierefreiheit', '/de/shopify-bfsg', '/de/accessibe-alternative', '/dpa', '/bfsg', '/samples/allyfolio-beispielbericht-de.pdf']) {
   // PDFs may or may not be in sitemap (static public files sometimes omitted). Pages must be listed.
   if (path.startsWith('/samples')) continue;
   if (!sitemap.includes(`https://allyfolio.com${path}`)) fail(`sitemap missing ${path}`);
@@ -158,4 +158,45 @@ if (/über den Start und Frühbucherpreise zu informieren/.test(dePriv)) fail('d
 must(enPriv, /historical record|no longer collect new waitlist/i, 'en privacy historical waitlist');
 must(dePriv, /historischen Eintrags|keine neuen Wartelisten/i, 'de privacy historical waitlist');
 
-console.log('conversion-check: agency landing, PDFs, plans, FreeScan CTAs, DE nav, privacy, sitemap, AVV, BFSG OK');
+
+// P1: four German commercial-intent SEO landings (DE-only)
+const GUIDES = [
+  ['de/bfsg-check.html', 'BFSG-Check', /19\s*€|19&nbsp;€/, /49/, /99/],
+  ['de/shopware-barrierefreiheit.html', 'Shopware 6', /Plugin|Theme/, /Agency-Tarif/],
+  ['de/shopify-bfsg.html', 'Shopify', /Checkout/, /bestätigten Host/],
+  ['de/accessibe-alternative.html', 'Overlay', /accessiBe/, /Hetzner/],
+];
+for (const [file, needle, ...res] of GUIDES) {
+  const body = html(file);
+  const path = '/' + file.replace(/\.html$/, '');
+  must(body, /lang="de"/, `${file} lang`);
+  must(body, new RegExp(`<link rel="canonical" href="https://allyfolio\\.com${path.replaceAll('/', '\\/')}"`), `${file} canonical`);
+  must(body, new RegExp(`<link rel="alternate" hreflang="de" href="https://allyfolio\\.com${path.replaceAll('/', '\\/')}"`), `${file} hreflang de`);
+  must(body, new RegExp(`<link rel="alternate" hreflang="x-default" href="https://allyfolio\\.com${path.replaceAll('/', '\\/')}"`), `${file} x-default self`);
+  if (/hreflang="en" href="https:\/\/allyfolio\.com\/(?:bfsg-check|shopware-barrierefreiheit|shopify-bfsg|accessibe-alternative)"/.test(body)) {
+    fail(`${file} must not invent an English twin URL`);
+  }
+  must(body, /application\/ld\+json/, `${file} FAQ JSON-LD`);
+  must(body, /"@type":"FAQPage"/, `${file} FAQPage`);
+  must(body, new RegExp(needle), `${file} heading/topic`);
+  must(body, /\/de\/free-scan/, `${file} free-scan CTA`);
+  must(body, /\/de\/fuer-agenturen/, `${file} agencies link`);
+  must(body, /\/de\/bfsg/, `${file} BFSG link`);
+  must(body, /\/de\/avv/, `${file} AVV link`);
+  must(body, /\/samples\/allyfolio-beispielbericht-de\.pdf/, `${file} std PDF`);
+  must(body, /\/samples\/allyfolio-whitelabel-beispielbericht-de\.pdf/, `${file} wl PDF`);
+  must(body, /Agency-Tarif/, `${file} Agency-Tarif label`);
+  must(body, /zzgl\.\s*MwSt/, `${file} VAT`);
+  for (const re of res) must(body, re, `${file} ${re}`);
+  if (BANNED.test(body)) fail(`${file}: forbidden wording`);
+}
+
+for (const file of ['de/bfsg.html', 'de/fuer-agenturen.html']) {
+  const body = html(file);
+  must(body, /Weitere Leitfäden/, `${file} Weitere Leitfäden heading`);
+  for (const path of ['/de/bfsg-check', '/de/shopware-barrierefreiheit', '/de/shopify-bfsg', '/de/accessibe-alternative']) {
+    if (!body.includes(`href="${path}"`)) fail(`${file} missing link ${path}`);
+  }
+}
+
+console.log('conversion-check: agency landing, PDFs, plans, FreeScan CTAs, DE nav, privacy, sitemap, AVV, BFSG, DE guides OK');

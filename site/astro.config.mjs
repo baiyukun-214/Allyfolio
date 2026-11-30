@@ -10,6 +10,13 @@ const dpaLinks = [
   { lang: 'de', url: AVV_DE },
   { lang: 'x-default', url: DPA_EN },
 ];
+const DE_ONLY = new Set([
+  `${SITE}/de/fuer-agenturen`,
+  `${SITE}/de/bfsg-check`,
+  `${SITE}/de/shopware-barrierefreiheit`,
+  `${SITE}/de/shopify-bfsg`,
+  `${SITE}/de/accessibe-alternative`,
+]);
 
 export default defineConfig({
   site: SITE,
@@ -27,6 +34,10 @@ export default defineConfig({
       const url = item.url.replace(/\/$/, '');
       if (url === DPA_EN || url === AVV_DE) {
         item.links = dpaLinks;
+        return item;
+      }
+      if (DE_ONLY.has(url)) {
+        item.links = [{ lang: 'de', url }, { lang: 'x-default', url }];
         return item;
       }
       if (item.links?.length > 1) {

@@ -1,0 +1,23 @@
+---
+import { deGuideOrder, deGuides, type DeGuideKey } from '../i18n/de-guides';
+interface Props { exclude?: DeGuideKey; compact?: boolean }
+const { exclude, compact = false } = Astro.props;
+const items = deGuideOrder.filter((k) => k !== exclude).map((k) => ({
+  href: `/de/${k}`,
+  short: deGuides[k].short,
+  teaser: deGuides[k].teaser,
+}));
+---
+<section aria-labelledby="weitere-leitfaeden" class:list={[compact ? 'mt-12' : 'border-t border-slate-200 bg-brand-50/60']}>
+  <div class:list={[compact ? '' : 'mx-auto max-w-6xl px-4 py-16']}>
+    <h2 id="weitere-leitfaeden" class="text-2xl font-bold tracking-tight text-ink">Weitere Leitfäden</h2>
+    <ul class="mt-6 grid gap-4 sm:grid-cols-2">
+      {items.map((item) => (
+        <li class="rounded-2xl border border-slate-200 bg-white p-5">
+          <a class="font-semibold text-brand-700 underline underline-offset-4" href={item.href}>{item.short}</a>
+          <p class="mt-2 text-sm text-muted leading-relaxed">{item.teaser}</p>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
