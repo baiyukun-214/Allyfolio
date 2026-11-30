@@ -22,11 +22,17 @@ after(async () => { await closeBrowser(); await app.close(); fx.server.close(); 
 const get = (url: string, headers: Record<string, string> = {}) => app.inject({ method: 'GET', url, headers });
 
 test('locale resolution: Accept-Language < cookie < ?lang (persisted) and switcher', async () => {
-  // Chinese is internal-only: a Chinese browser gets English, and English pages offer no 中文 switcher (English is the only public UI language).
+  // Chinese is internal-only: a Chinese browser gets English. Public pages offer Deutsch, never 中文.
   let r = await get('/login', { 'accept-language': 'zh-CN,zh;q=0.9' });
-  assert.match(r.body, /<html lang="en">/); assert.doesNotMatch(r.body, /lang-switch|中文|\/lang\?to=/);
+  assert.match(r.body, /<html lang="en">/); assert.doesNotMatch(r.body, /中文|to=zh/);
+  assert.match(r.body, /href="\/lang\?to=de&amp;next=%2Flogin" hreflang="de" lang="de" aria-label="Auf Deutsch umschalten"/);
+  r = await get('/login', { 'accept-language': 'de-DE,en;q=0.5' });
+  assert.match(r.body, /<html lang="de">/); assert.match(r.body, /Anmelden/);
+  assert.match(r.body, /href="\/lang\?to=en&amp;next=%2Flogin" hreflang="en" lang="en" aria-label="Switch to English"/);
+  assert.doesNotMatch(r.body, /中文|to=zh/);
   r = await get('/login', { cookie: 'af_lang=zh-CN' });
   assert.match(r.body, /<html lang="zh-CN">/); assert.match(r.body, /登录/);
+  assert.match(r.body, /<meta name="robots" content="noindex, nofollow">/);
   r = await get('/login', { 'accept-language': 'zh-CN', cookie: 'af_lang=en' });
   assert.match(r.body, /<html lang="en">/);
   r = await get('/login?lang=zh-CN', { cookie: 'af_lang=en' });
@@ -37,6 +43,30 @@ test('locale resolution: Accept-Language < cookie < ?lang (persisted) and switch
   assert.match(r.body, /创建您的账户/);
   r = await get('/lang?to=zh-CN&next=//evil.example');
   assert.equal(r.headers.location, '/app'); // no open redirect
+});
+
+test('?lang=de and marketing-site Referer enter German UI and persist; saved preference wins', async () => {
+  let r = await get('/login?lang=de');
+  assert.match(r.body, /<html lang="de">/);
+  assert.match(r.body, /Anmelden/);
+  assert.equal(r.cookies.find((c: any) => c.name === 'af_lang')?.value, 'de');
+  assert.doesNotMatch(r.body, /中文|to=zh|derzeit auf Englisch/);
+  r = await get('/signup?lang=de');
+  assert.match(r.body, /<html lang="de">/);
+  assert.match(r.body, /Erstellen Sie Ihr Konto/);
+  assert.match(r.body, /href="http:\/\/localhost:4321\/de">← Zurück zur Website/);
+  // Referer from /de is used only when there is no cookie / ?lang.
+  r = await get('/login', { referer: 'http://localhost:4321/de/fuer-agenturen' });
+  assert.match(r.body, /<html lang="de">/);
+  assert.equal(r.cookies.find((c: any) => c.name === 'af_lang')?.value, 'de');
+  r = await get('/login', { referer: 'http://localhost:4321/de', cookie: 'af_lang=en' });
+  assert.match(r.body, /<html lang="en">/);
+  r = await get('/login?lang=en', { referer: 'http://localhost:4321/de/pricing' });
+  assert.match(r.body, /<html lang="en">/);
+  assert.equal(r.cookies.find((c: any) => c.name === 'af_lang')?.value, 'en');
+  r = await get('/login', { referer: 'http://localhost:4321/zh' });
+  assert.match(r.body, /<html lang="en">/);
+  assert.doesNotMatch(r.body, /<html lang="zh-CN">/);
 });
 
 test('user setting beats cookie; dashboard, emails, statement and reports in Chinese', async () => {
@@ -84,8 +114,13 @@ test('user setting beats cookie; dashboard, emails, statement and reports in Chi
   assert.deepEqual(pdfLangs((await c.req('GET', `/app/scans/${scan.id}`)).body), ['en', 'de', 'zh-CN']);
   await c.post('/app/settings', { locale: 'en' }, '/app/settings');
   r = await c.req('GET', `/app/scans/${scan.id}`);
-  assert.deepEqual(pdfLangs(r.body), ['en', 'de']); assert.doesNotMatch(r.body, /简体中文|中文|lang-switch/);
-  r = await c.req('GET', '/app/settings'); assert.doesNotMatch(r.body, /name="locale"/, 'single public UI language: no language picker');
+  assert.deepEqual(pdfLangs(r.body), ['en', 'de']); assert.doesNotMatch(r.body, /简体中文|中文|to=zh/);
+  assert.match(r.body, /lang-switch|to=de|Deutsch/);
+  r = await c.req('GET', '/app/settings');
+  assert.match(r.body, /name="locale"/);
+  assert.match(r.body, /<option value="en" lang="en" selected>/);
+  assert.match(r.body, /<option value="de" lang="de"/);
+  assert.doesNotMatch(r.body, /value="zh-CN"/, 'public language picker must not list Chinese');
   // Internal route back to Chinese for a logged-in user: ?lang=zh wins over the user setting and is saved.
   r = await c.req('GET', '/app?lang=zh'); assert.match(r.body, /<html lang="zh-CN">/);
   assert.equal(db.get('SELECT locale FROM users WHERE email = ?', 'zh@example.com').locale, 'zh-CN');
@@ -131,8 +166,10 @@ test('links back to the marketing site (locale-aware) and the logged-in hint coo
   r = await get('/signup?lang=en');
   assert.match(r.body, /<a href="http:\/\/localhost:4321\/">← Back to website<\/a>/);
   r = await get('/signup?lang=de');
-  assert.match(r.body, /<html lang="en">/);
-  assert.match(r.body, /<p class="notice small" lang="de">Hinweis: Die App-Oberfläche ist derzeit auf Englisch; PDF-Berichte und Berichts-E-Mails sind auch auf Deutsch verfügbar\.<\/p>/);
+  assert.match(r.body, /<html lang="de">/);
+  assert.match(r.body, /Erstellen Sie Ihr Konto/);
+  assert.match(r.body, /href="http:\/\/localhost:4321\/de">← Zurück zur Website/);
+  assert.doesNotMatch(r.body, /derzeit auf Englisch|Hinweis:/);
   const c = client(app);
   r = await c.post('/signup', { email: 'hint@example.com', password: 'correct horse battery' }, '/signup');
   const hint = r.cookies.find((x: any) => x.name === 'af_logged_in');

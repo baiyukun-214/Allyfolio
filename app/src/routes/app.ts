@@ -153,7 +153,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
     const ctx = requireUser(req, reply); if (!ctx) return;
     const l = loc(req, ctx), D = t(l).dash;
     const sites = all<any>('SELECT id, name, origin FROM sites WHERE team_id = ? ORDER BY created_at', ctx.team.id);
-    // Customer-facing UI languages only (English for now; Deutsch joins via PUBLIC_LOCALES). With a single option the language form is hidden.
+    // Customer-facing UI languages (PUBLIC_LOCALES). Internal Chinese users also keep 简体中文 in the list. Hidden when only one option exists.
     const uiLangs = pickerLocales(PUBLIC_LOCALES, l);
     return render(reply, ctx, { title: D.settings, current: '/app/settings', body: html`
       <h1>${D.settings}</h1>

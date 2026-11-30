@@ -14,7 +14,7 @@ export const paddlePrice = (what: Purchase) => (P().prices as Record<string, str
 export const planForPaddlePrice = (priceId: string | undefined): PlanId | null => SUB_PLANS.find((p) => priceId && paddlePrice(p) === priceId) ?? null;
 const apiBase = () => P().apiBase || (P().env === 'production' ? 'https://api.paddle.com' : 'https://sandbox-api.paddle.com');
 /** Paddle.js checkout locale codes. */
-export const paddleLocale = (l: Locale) => (l === 'zh-CN' ? 'zh-Hans' : 'en');
+export const paddleLocale = (l: Locale) => (l === 'de' ? 'de' : l === 'zh-CN' ? 'zh-Hans' : 'en');
 
 export class PaddleApiError extends Error { constructor(public status: number, public code: string, msg: string) { super(msg); } }
 async function api<T = any>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown): Promise<T> {

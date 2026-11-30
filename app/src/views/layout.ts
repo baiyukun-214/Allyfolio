@@ -4,10 +4,14 @@ import { config } from '../config.ts';
 /** Allyfolio mark (direction B). Decorative: the link carries the accessible name. Keep in sync with site/src/components/Logo.astro. */
 const logo = html`<svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><defs><linearGradient id="af-logo-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e3a8a"/><stop offset="1" stop-color="#4f46e5"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#af-logo-g)"/><path d="M16 14h18l10 10v26a3 3 0 0 1-3 3H16a3 3 0 0 1-3-3V17a3 3 0 0 1 3-3z" fill="none" stroke="#fff" stroke-width="4.5" stroke-linejoin="round"/><path d="M20 27h12M20 35h8" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M40 40a8 8 0 0 1 8 8M40 31a17 17 0 0 1 17 17" fill="none" stroke="#c7d2fe" stroke-width="4.5" stroke-linecap="round"/><circle cx="40" cy="48" r="3.5" fill="#c7d2fe"/></svg>`;
 export interface PageOpts { title: string; body: Html; user?: { email: string; clients?: boolean } | null; current?: string; flash?: { kind: 'ok' | 'error'; msg: string } | null; locale?: Locale; path?: string; backToSite?: boolean }
-/** Marketing-site URL in the given locale (Chinese lives under /zh). */
-export const siteLink = (l: Locale, path = '/') => `${config.siteUrl}${l === 'zh-CN' ? (path === '/' ? '/zh' : '/zh' + path) : path}`;
-/** Header language switcher: links to the other customer-facing UI languages (PUBLIC_LOCALES). With English only it renders nothing;
- *  internal Chinese sessions (?lang=zh) get a link back to English. When the German UI exists, add 'de' to PUBLIC_LOCALES (the German dict needs langName 'Deutsch' and switchToAria). */
+/** Marketing-site URL in the given locale (German under /de, internal Chinese under /zh). */
+export const siteLink = (l: Locale, path = '/') => {
+  const prefix = l === 'de' ? '/de' : l === 'zh-CN' ? '/zh' : '';
+  if (!prefix) return `${config.siteUrl}${path}`;
+  return `${config.siteUrl}${path === '/' ? prefix : prefix + path}`;
+};
+/** Header language switcher: other customer-facing UI languages (PUBLIC_LOCALES = en, de).
+ *  Internal Chinese sessions (?lang=zh) also get links back to English and German; Chinese is never offered to customers. */
 export function langSwitch(locale: Locale, path = '/') {
   const others = pickerLocales(PUBLIC_LOCALES, locale).filter((x) => x !== locale);
   if (!others.length) return '';
@@ -19,7 +23,8 @@ export function page({ title, body, user, current, flash, locale = 'en', path = 
   const links = user ? [['/app', L.sites], ...(user.clients ? [['/app/clients', L.clients]] : []), ['/app/team', L.team], ['/app/billing', L.billing], ['/app/settings', L.settings]] : [];
   const siteNav = html`<nav class="sitebar" aria-label="${L.site}"><div class="in"><ul>
     <li><a href="${siteLink(locale)}">${L.website}</a></li><li><a href="${siteLink(locale, '/blog')}">${L.blog}</a></li><li><a href="${siteLink(locale, '/pricing')}">${L.pricing}</a></li></ul></div></nav>`;
-  return '<!doctype html>' + html`<html lang="${T.htmlLang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  const robots = locale === 'zh-CN' ? html`<meta name="robots" content="noindex, nofollow">` : '';
+  return '<!doctype html>' + html`<html lang="${T.htmlLang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${robots}
 <title>${title} | Allyfolio</title><link rel="icon" href="/static/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/app.css"><script src="/static/app.js" defer></script></head>
 <body><a class="skip" href="#main">${L.skip}</a>
 <header class="top">${user ? siteNav : ''}<div class="in"><a class="brand" href="${siteLink(locale)}" aria-label="${L.homeAria}">${logo}<span>Allyfolio</span></a>

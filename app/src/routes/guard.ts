@@ -6,7 +6,7 @@ import { html, type Html } from '../lib/html.ts';
 import { get, run } from '../db.ts';
 import { normLocale, requestLocale, t, type Locale } from '../i18n.ts';
 declare module 'fastify' { interface FastifyRequest { locale: Locale } }
-/** Locale priority: ?lang (persisted to cookie, and to the user setting when logged in) > user setting > cookie > Accept-Language (public UI languages only).
+/** Locale priority: ?lang (persisted to cookie, and to the user setting when logged in) > user setting > cookie > marketing-site /de Referer > Accept-Language (public UI languages only).
  *  ?lang=zh is how internal users reach the Chinese UI: Chinese is never offered to customers. */
 export const loc = (req: FastifyRequest, ctx?: Ctx | null): Locale => {
   const q = normLocale((req.query as any)?.lang);

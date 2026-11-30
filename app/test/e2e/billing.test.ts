@@ -408,3 +408,19 @@ test('none-plan dashboard tells the owner to choose a plan before scans start', 
   assert.match(z.body, /仅验证域名不会开始扫描/);
   assert.match(z.body, /href="\/app\/billing">选择套餐/);
 });
+
+test('Paddle.js checkout locale follows the UI language', async () => {
+  const c = client(app);
+  await c.post('/signup', { email: 'locale-co@example.com', password: 'correct horse battery' }, '/signup');
+  let r = await c.req('GET', '/app/billing?lang=de');
+  assert.match(r.body, /id="paddle-config"[^>]*data-locale="de"/);
+  assert.match(r.body, /<html lang="de">/);
+  r = await c.req('GET', '/app/billing?lang=en');
+  assert.match(r.body, /id="paddle-config"[^>]*data-locale="en"/);
+  assert.match(r.body, /<html lang="en">/);
+  r = await c.req('GET', '/pay?lang=de');
+  assert.match(r.body, /id="paddle-pay"[^>]*data-locale="de"/);
+  assert.match(r.body, />Kasse</);
+  r = await c.req('GET', '/pay?lang=en');
+  assert.match(r.body, /id="paddle-pay"[^>]*data-locale="en"/);
+});
