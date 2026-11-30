@@ -395,3 +395,16 @@ test('Cancel subscription shows a confirmation dialog and does not cancel until 
   assert.match(r.body, /确认取消订阅</);
   assert.equal(cancelCalls().length, before);
 });
+
+test('none-plan dashboard tells the owner to choose a plan before scans start', async () => {
+  const c = client(app);
+  await c.post('/signup', { email: 'noplan-dash@example.com', password: 'correct horse battery' }, '/signup');
+  const r = await c.req('GET', '/app');
+  assert.match(r.body, /No plan yet/);
+  assert.match(r.body, /Verification alone does not start scans/);
+  assert.match(r.body, /href="\/app\/billing">Choose a plan/);
+  assert.doesNotMatch(r.body, /Allyfolio then scans it on your schedule/);
+  const z = await c.req('GET', '/app?lang=zh-CN');
+  assert.match(z.body, /仅验证域名不会开始扫描/);
+  assert.match(z.body, /href="\/app\/billing">选择套餐/);
+});

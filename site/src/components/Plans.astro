@@ -10,8 +10,8 @@ const { t, l, lang } = i18n(Astro.url.pathname);
 const P = t.plans;
 const plans = [
   { ...P.items.starter, key: 'starter', price: '€19' },
-  { ...P.items.business, key: 'business', price: '€39', highlight: true },
-  { ...P.items.agency, key: 'agency', price: '€99' },
+  { ...P.items.business, key: 'business', price: '€39' },
+  { ...P.items.agency, key: 'agency', price: '€99', highlight: true, badge: P.forAgencies },
 ];
 const shown = (p: typeof plans[number]) => detailed ? [...p.features, ...p.extra] : p.features.slice(0, 4);
 const uid = detailed ? 'pd' : 'ph';
@@ -31,7 +31,7 @@ const ctaLabel = APP_LIVE ? P.start : P.join;
 <div class="grid gap-6 md:grid-cols-3 md:items-stretch">
   {plans.map((p, i) => (
     <div data-tilt="3" data-spotlight class={`plan-card spot-card relative rounded-2xl p-7 flex flex-col ${p.highlight ? 'is-hl bg-gradient-to-br from-brand-700 to-indigo-900 text-white shadow-2xl shadow-brand-900/30 md:-my-3 md:py-10' : 'bg-white border border-slate-200 shadow-sm'}`}>
-      {p.highlight && <p class="absolute -top-3 left-7 rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-700">{P.recommended}</p>}
+      {(p.badge || p.highlight) && <p class="absolute -top-3 left-7 rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-700">{p.badge ?? P.recommended}</p>}
       <Tile name={planIcons[i]} class={p.highlight ? 'mb-4 tile-dark' : 'mb-4'} />
       <h3 class={`text-lg font-semibold ${p.highlight ? 'text-white' : 'text-ink'}`}>{p.name}</h3>
       <p class={`mt-1 text-sm ${p.highlight ? 'text-brand-100' : 'text-muted'}`}>{p.blurb}</p>
