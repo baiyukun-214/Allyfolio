@@ -3,7 +3,7 @@ import Logo from './Logo.astro';
 import LangSwitch from './LangSwitch.astro';
 import { appLink } from '../lib/api';
 import { resourceOrder, resources } from '../i18n/resources';
-import { i18n } from '../i18n';
+import { i18n, navLabel } from '../i18n';
 interface Props { hasTranslation?: boolean }
 const { lang, t, l } = i18n(Astro.url.pathname);
 const year = new Date().getFullYear();
@@ -23,11 +23,12 @@ const link = 'text-muted hover:text-brand-700 hover:underline underline-offset-4
     <nav aria-label={t.footer.product}>
       <h2 class="font-semibold text-ink">{t.footer.product}</h2>
       <ul class="mt-3 space-y-2">
-        <li><a class={link} href={l('/pricing')}>{t.nav.pricing}</a></li>
-        <li><a class={link} href={l('/free-scan')}>{t.nav.freeScan}</a></li>
-        <li><a class={link} href={l('/blog')}>{t.nav.blog}</a></li>
-        <li><a class={link} href={l('/features')}>{t.nav.features}</a></li>
-        <li><a class={link} href={l('/about')}>{t.nav.about}</a></li>
+        <li><a class={link} href={l('/pricing')}>{navLabel(t.nav.pricing, '/pricing', lang)}</a></li>
+        <li><a class={link} href={l('/free-scan')}>{navLabel(t.nav.freeScan, '/free-scan', lang)}</a></li>
+        {lang === 'de' && <li><a class={link} href={l('/fuer-agenturen')}>{t.nav.agencies}</a></li>}
+        <li><a class={link} href={l('/blog')}>{navLabel(t.nav.blog, '/blog', lang)}</a></li>
+        <li><a class={link} href={l('/features')}>{navLabel(t.nav.features, '/features', lang)}</a></li>
+        <li><a class={link} href={l('/about')}>{navLabel(t.nav.about, '/about', lang)}</a></li>
         <li data-auth="out"><a class={link} href={appLink('/login', lang)}>{t.nav.login}</a></li>
         <li data-auth="out"><a class={link} href={appLink('/signup', lang)}>{t.nav.signup}</a></li>
         <li data-auth="in" hidden><a class={link} href={appLink('/app', lang)}>{t.nav.dashboard}</a></li>
@@ -37,7 +38,7 @@ const link = 'text-muted hover:text-brand-700 hover:underline underline-offset-4
     <nav aria-label={t.nav.resources}>
       <h2 class="font-semibold text-ink">{t.nav.resources}</h2>
       <ul class="mt-3 space-y-2">
-        {resourceOrder.map((k) => <li><a class={link} href={l(`/${k}`)}>{resources[lang][k].short}</a></li>)}
+        {resourceOrder.map((k) => <li><a class={link} href={l(`/${k}`)}>{navLabel(resources[lang][k].short, `/${k}`, lang)}</a></li>)}
         <li><a class={link} href={l('/resources')}>{t.footer.allResources}</a></li>
       </ul>
     </nav>

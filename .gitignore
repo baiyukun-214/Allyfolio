@@ -12,6 +12,7 @@ data/
 *.sqlite-*
 reports/
 *.pdf
+!site/public/samples/*.pdf
 backups/
 deploy/rclone/rclone.conf
 # Build output / deps / caches

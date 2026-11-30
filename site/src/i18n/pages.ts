@@ -72,7 +72,7 @@ const base: Record<'en' | 'zh-CN', Pages> = {
 <p>Allyfolio is operated by Xiamen Miaoerduo Trading Co., Ltd. (see the <a href="/imprint">imprint</a>).</p>
 <h2>Contact</h2>
 <p>Questions or feedback? Email ${MAIL}.</p>` },
-    privacy: { eyebrow: 'legal', title: 'Privacy policy', description: 'How Allyfolio handles personal data: website, waitlist, accounts, scans, billing and email. Processors, retention and your GDPR rights.', html: `
+    privacy: { eyebrow: 'legal', title: 'Privacy policy', description: 'How Allyfolio handles personal data: website, accounts, scans, billing, email, and historical waitlist records. Processors, retention and your GDPR rights.', html: `
 <p>This policy explains what personal data Allyfolio processes on allyfolio.com and app.allyfolio.com, why, and for how long.</p>
 <h2>Controller</h2>
 <p>The controller is Xiamen Miaoerduo Trading Co., Ltd. (厦门妙尔多商贸有限公司), Room 907, No. 221 Jiahe Road, Siming District, Xiamen, Fujian, China, represented by its managing director Bai Yukun (see the <a href="/imprint">imprint</a>). Contact: ${MAIL}.</p>
@@ -88,8 +88,8 @@ const base: Record<'en' | 'zh-CN', Pages> = {
 </ul>
 <h2>Website visits</h2>
 <p>When you visit the site, our servers process your IP address, the requested page, date and time and your browser’s user agent to deliver the site and protect it against abuse (Art. 6(1)(f) GDPR). Server logs are kept for up to 14 days.</p>
-<h2>Waitlist</h2>
-<p>If you join the waitlist, we store your email address, language, the time you joined and the time you confirmed (double opt-in). We use it only to tell you about the launch and early-bird pricing (Art. 6(1)(a) GDPR, consent). You can withdraw consent at any time via the link in each email or by writing to us; we then delete the entry.</p>
+<h2>Waitlist records</h2>
+<p>Allyfolio is open for sign-up, and we no longer collect new waitlist entries for launch or early-bird notices. If you previously joined the waitlist, we may still hold your email address, language, and the times you joined and confirmed (double opt-in), solely to process that historical record (Art. 6(1)(a) GDPR, consent given at the time). You can ask us to delete the entry at any time by writing to ${MAIL}.</p>
 <h2>Free scan</h2>
 <p>For a free scan we process the URL you enter and your IP address (to limit abuse; kept in memory for at most one hour). The scan results are shown to you and not linked to a person.</p>
 <h2>Accounts</h2>
@@ -410,7 +410,7 @@ const NOTE = (en: string) => `<p><strong>Diese Übersetzung dient nur zur Inform
 const de: Pages = {
   ...base.en,
   bot: BOT_DE,
-  privacy: { eyebrow: 'legal', title: 'Datenschutzerklärung', description: 'Wie Allyfolio personenbezogene Daten verarbeitet: Website, Warteliste, Konten, Scans, Abrechnung und E-Mail. Auftragsverarbeiter, Speicherdauer und Ihre Rechte nach der DSGVO.', html: `
+  privacy: { eyebrow: 'legal', title: 'Datenschutzerklärung', description: 'Wie Allyfolio personenbezogene Daten verarbeitet: Website, Konten, Scans, Abrechnung, E-Mail und historische Wartelisten-Einträge. Auftragsverarbeiter, Speicherdauer und Ihre Rechte nach der DSGVO.', html: `
 ${NOTE('/privacy')}
 <p>Diese Erklärung beschreibt, welche personenbezogenen Daten Allyfolio auf allyfolio.com und app.allyfolio.com verarbeitet, zu welchem Zweck und wie lange.</p>
 <h2>Verantwortlicher</h2>
@@ -427,8 +427,8 @@ ${NOTE('/privacy')}
 </ul>
 <h2>Besuch der Website</h2>
 <p>Wenn Sie die Website besuchen, verarbeiten unsere Server Ihre IP-Adresse, die aufgerufene Seite, Datum und Uhrzeit sowie den User-Agent Ihres Browsers, um die Website auszuliefern und vor Missbrauch zu schützen (Art. 6 Abs. 1 lit. f DSGVO). Server-Logs werden höchstens 14 Tage gespeichert.</p>
-<h2>Warteliste</h2>
-<p>Wenn Sie sich auf die Warteliste setzen, speichern wir Ihre E-Mail-Adresse, Ihre Sprache, den Zeitpunkt der Anmeldung und den Zeitpunkt der Bestätigung (Double-Opt-in). Wir nutzen diese Daten ausschließlich, um Sie über den Start und Frühbucherpreise zu informieren (Art. 6 Abs. 1 lit. a DSGVO, Einwilligung). Sie können Ihre Einwilligung jederzeit über den Link in jeder E-Mail oder per Nachricht an uns widerrufen; wir löschen den Eintrag dann.</p>
+<h2>Historische Wartelisten-Einträge</h2>
+<p>Allyfolio ist zur Registrierung geöffnet; wir erheben keine neuen Wartelisten-Anmeldungen mehr, um über den Start oder Frühbucherpreise zu informieren. Falls Sie sich früher auf die Warteliste gesetzt haben, speichern wir Ihre E-Mail-Adresse, Ihre Sprache sowie den Zeitpunkt der Anmeldung und der Bestätigung (Double-Opt-in) ausschließlich zur Bearbeitung dieses historischen Eintrags (Art. 6 Abs. 1 lit. a DSGVO, damalige Einwilligung). Sie können die Löschung jederzeit formlos unter ${MAIL} verlangen.</p>
 <h2>Kostenloser Scan</h2>
 <p>Für einen kostenlosen Scan verarbeiten wir die eingegebene URL und Ihre IP-Adresse (zur Begrenzung von Missbrauch; höchstens eine Stunde im Arbeitsspeicher). Die Scan-Ergebnisse werden Ihnen angezeigt und keiner Person zugeordnet.</p>
 <h2>Konten</h2>

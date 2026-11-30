@@ -12,7 +12,7 @@ const strings = {
   done: [S.done(0), S.done(1), S.done(2)], element: [S.element(1), S.element(2)], impacts: S.impacts, dateLocale: t.blog.dateLocale,
   steps: S.steps, stepDone: S.stepDone, stepNow: S.stepNow, eta: S.eta(999), etaLong: S.etaLong, cancelled: S.cancelled,
   scoreAria: S.scoreAria(777), summary: [S.summary(777, 0), S.summary(777, 1), S.summary(777, 888)], cachedAgo: [S.cachedAgo(0), S.cachedAgo(999)],
-  monitorCta: S.monitorCta('{host}'), whatH: S.whatH, whoH: S.whoH, fixH: S.fixH, examplesH: S.examplesH, selector: S.selector,
+  monitorCta: S.monitorCta('{host}'), monitorCtaStarter: S.monitorCtaStarter('{host}'), monitorCtaOneoff: S.monitorCtaOneoff, whatH: S.whatH, whoH: S.whoH, fixH: S.fixH, examplesH: S.examplesH, selector: S.selector,
   ruleGuide: S.ruleGuide, understanding: S.understanding, moreElements: S.moreElements(999),
   ...(lang === 'de' ? { errors: scanErrorsDe } : {}),
 };
@@ -24,7 +24,7 @@ const monitorHash = APP_LIVE ? '' : '#waitlist';
   <div class="mx-auto max-w-6xl px-4 py-14 grid gap-10 lg:grid-cols-2 lg:items-start">
     <div>
       <div class="rounded-2xl border border-slate-200 p-6 sm:p-8">
-        <form id="scan-form" class="space-y-4" data-api={API_BASE} data-lang={lang} data-i18n={JSON.stringify(strings)} data-monitor-base={monitorBase} data-monitor-hash={monitorHash} novalidate>
+        <form id="scan-form" class="space-y-4" data-api={API_BASE} data-lang={lang} data-i18n={JSON.stringify(strings)} data-monitor-base={monitorBase} data-monitor-hash={monitorHash} data-app-url={APP_URL} data-app-live={APP_LIVE ? '1' : '0'} novalidate>
           <div>
             <label for="scan-url" class="block font-medium text-ink">{S.label}</label>
             <p id="scan-url-hint" class="text-sm text-muted">{S.hint}</p>
@@ -87,7 +87,10 @@ const monitorHash = APP_LIVE ? '' : '#waitlist';
       <div class="mt-6 rounded-xl border border-brand-200 bg-brand-50/60 p-5">
         <h3 class="font-semibold text-ink">{S.monitorH}</h3>
         <p class="mt-1 text-sm text-muted">{S.monitorText}</p>
-        <a id="monitor-cta" class="btn btn-primary mt-4" href={APP_LIVE ? appLink('/signup', lang) : l('/#waitlist')}>{APP_LIVE ? t.home.ctaPrimary : S.cta}</a>
+        <div class="mt-4 flex flex-wrap gap-3">
+          <a id="monitor-cta" class="btn btn-primary" href={APP_LIVE ? `${appLink('/signup', lang)}&plan=starter` : l('/#waitlist')}>{S.monitorCtaStarter('this site')}</a>
+          <a id="oneoff-cta" class="btn btn-secondary" href={APP_LIVE ? `${appLink('/signup', lang)}&plan=oneoff` : l('/#waitlist')}>{S.monitorCtaOneoff}</a>
+        </div>
       </div>
     </section>
   </div>
@@ -185,9 +188,15 @@ const monitorHash = APP_LIVE ? '' : '#waitlist';
       sec.append(ul); groups.append(sec);
     }
     const host = (() => { try { return new URL(j.url).hostname; } catch { return j.url; } })();
+    const planHref = (plan: string) => form.dataset.appLive === '1'
+      ? `${form.dataset.appUrl}/signup?lang=${encodeURIComponent(form.dataset.lang || 'en')}&plan=${plan}&site=${encodeURIComponent(j.url)}`
+      : `${form.dataset.monitorBase}${encodeURIComponent(j.url)}${form.dataset.monitorHash}`;
     const cta = $('monitor-cta') as HTMLAnchorElement;
-    cta.textContent = T.monitorCta.replace('{host}', host);
-    cta.href = `${form.dataset.monitorBase}${encodeURIComponent(j.url)}${form.dataset.monitorHash}`;
+    cta.textContent = T.monitorCtaStarter.replace('{host}', host);
+    cta.href = planHref('starter');
+    const one = $('oneoff-cta') as HTMLAnchorElement;
+    one.textContent = T.monitorCtaOneoff;
+    one.href = planHref('oneoff');
     const st = $('sample-title'); st.textContent = st.dataset.after!;
     result.classList.remove('hidden'); result.focus();
   }

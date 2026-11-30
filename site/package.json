@@ -13,6 +13,7 @@
     "test:a11y": "node scripts/axe-check.mjs",
     "test:header": "node scripts/header-check.mjs",
     "test:auth-cta": "node scripts/auth-cta-check.mjs",
+    "test:conversion": "node scripts/conversion-check.mjs",
     "test:https": "node scripts/https-redirect-check.mjs"
   },
   "dependencies": {
