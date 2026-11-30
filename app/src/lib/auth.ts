@@ -2,7 +2,7 @@ import { withEffectivePlan } from './plans.ts';
 import { randomBytes, randomUUID, scrypt as _scrypt, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { get, run, now, tx } from '../db.ts';
+import { get, all, run, now, tx } from '../db.ts';
 import { config } from '../config.ts';
 const scrypt = promisify(_scrypt) as (p: string, s: Buffer, n: number) => Promise<Buffer>;
 export const SESSION_COOKIE = 'af_session';
@@ -42,13 +42,26 @@ export function setLoggedInHint(reply: FastifyReply, on: boolean) {
   if (on) reply.setCookie(HINT_COOKIE, '1', { ...o, maxAge: SESSION_DAYS * 86400 }); else reply.clearCookie(HINT_COOKIE, o);
 }
 function readSid(req: FastifyRequest) { const c = req.cookies[SESSION_COOKIE]; if (!c) return null; const u = req.unsignCookie(c); return u.valid ? u.value : null; }
-export interface Ctx { user: { id: string; email: string; name: string; locale?: string | null }; team: any; role: string }
+export interface TeamSummary { id: string; name: string; role: string }
+export interface Ctx { user: { id: string; email: string; name: string; locale?: string | null }; team: any; role: string; teams: TeamSummary[] }
 export function currentUser(req: FastifyRequest): Ctx | null {
   const sid = readSid(req); if (!sid) return null;
-  const u = get<any>('SELECT u.id, u.email, u.name, u.locale FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires_at > ?', sha256(sid), now());
+  const sidHash = sha256(sid);
+  const u = get<any>('SELECT u.id, u.email, u.name, u.locale, s.team_id AS session_team_id FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires_at > ?', sidHash, now());
   if (!u) return null;
-  const m = get<any>('SELECT t.*, m.role FROM memberships m JOIN teams t ON t.id = m.team_id WHERE m.user_id = ? ORDER BY m.created_at LIMIT 1', u.id);
-  return { user: u, team: withEffectivePlan(m), role: m?.role };
+  const { session_team_id: selectedTeamId, ...user } = u;
+  const teams = all<TeamSummary>('SELECT t.id, t.name, m.role FROM memberships m JOIN teams t ON t.id = m.team_id WHERE m.user_id = ? ORDER BY m.created_at', user.id);
+  const m = get<any>('SELECT t.*, m.role FROM memberships m JOIN teams t ON t.id = m.team_id WHERE m.user_id = ? ORDER BY CASE WHEN m.team_id = ? THEN 0 ELSE 1 END, m.created_at LIMIT 1', user.id, selectedTeamId ?? '');
+  if (selectedTeamId && m?.id !== selectedTeamId) run('UPDATE sessions SET team_id = ? WHERE id = ?', m?.id ?? null, sidHash);
+  return { user, team: withEffectivePlan(m), role: m?.role, teams };
+}
+/** Persist the active workspace on the current session after verifying membership. */
+export function setSessionTeam(req: FastifyRequest, userId: string, teamId: string): boolean {
+  const sid = readSid(req);
+  if (!sid || !teamId) return false;
+  if (!get('SELECT 1 FROM memberships WHERE user_id = ? AND team_id = ?', userId, teamId)) return false;
+  run('UPDATE sessions SET team_id = ? WHERE id = ? AND user_id = ?', teamId, sha256(sid), userId);
+  return true;
 }
 export function createLoginToken(email: string) {
   const token = randomBytes(32).toString('base64url');

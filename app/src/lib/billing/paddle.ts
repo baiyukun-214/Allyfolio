@@ -5,7 +5,7 @@ import type { PlanId } from '../plans.ts';
 import type { BillingEvent, BillingProvider, CheckoutSpec, Purchase, SubscriptionPeriod } from './index.ts';
 import { WebhookSignatureError } from './index.ts';
 import { all, get, now, run } from '../../db.ts';
-import { approvedRefundAmount, decideRefundIsFull, isApprovedRefundOrChargeback, isTypedFull, moneyFromTotals, type Money, type RefundAmt } from './refundCoverage.ts';
+import { approvedRefundAmount, decideRefundStatus, isApprovedRefundOrChargeback, isTypedFull, moneyFromTotals, type Money, type RefundAmt, type RefundResolution } from './refundCoverage.ts';
 import type { Locale } from '../../i18n.ts';
 
 const P = () => config.billing.paddle;
@@ -59,8 +59,8 @@ function storedTxnTotal(txnId: string): Money | null {
   return parseStoredMoney(get<{ type: string }>('SELECT type FROM billing_events WHERE id = ?', refundTxnKey(txnId))?.type);
 }
 
-/** List adjustments for a transaction (paginated). Throws on HTTP errors so the caller can fail safe. */
-async function listAdjustments(txnId: string): Promise<any[]> {
+/** List adjustments for a transaction (paginated). Throws on HTTP errors; reports whether all pages were read. */
+async function listAdjustments(txnId: string): Promise<{ items: any[]; complete: boolean }> {
   const out: any[] = [];
   let after: string | undefined;
   for (let i = 0; i < 10; i++) {
@@ -74,50 +74,88 @@ async function listAdjustments(txnId: string): Promise<any[]> {
     if (!r.ok) throw new PaddleApiError(r.status, j?.error?.code ?? 'unknown', `Paddle GET /adjustments → ${r.status}`);
     const data = Array.isArray(j.data) ? j.data : [];
     out.push(...data);
-    if (!j.meta?.pagination?.has_more) break;
+    if (!j.meta?.pagination?.has_more) return { items: out, complete: true };
     after = j.meta?.pagination?.after ?? data.at(-1)?.id;
-    if (!after) break;
+    if (!after || i === 9) return { items: out, complete: false };
   }
-  return out;
+  return { items: out, complete: false };
 }
 
-/** type=full stays full; otherwise approved refunds covering the tax-inclusive transaction total also count as full. Fail-safe on missing data or API errors. */
-async function resolveRefundIsFull(d: any): Promise<boolean> {
+async function evaluateRefundCoverage(
+  txnId: string,
+  opts: { adjustmentId: string; typedFull: boolean; thisRefund: RefundAmt | null; hasUnparsedThis?: boolean }
+): Promise<{ resolution: Exclude<RefundResolution, 'ignored'>; subscriptionId: string | null; customerId: string | null }> {
+  let fetchedTotal: Money | null = null;
+  let fetchedRefunds: RefundAmt[] | null = null;
+  let refundsComplete = false;
+  let anyTypedFull = opts.typedFull;
+  let hasUnparsedRefund = !!opts.hasUnparsedThis;
+  let subscriptionId: string | null = null;
+  let customerId: string | null = null;
+
+  try {
+    const txn = await api('GET', `/transactions/${encodeURIComponent(txnId)}`);
+    fetchedTotal = moneyFromTotals(txn);
+    if (fetchedTotal) rememberTxnTotal(txnId, fetchedTotal);
+    subscriptionId = txn?.subscription_id ?? null;
+    customerId = txn?.customer_id ?? null;
+  } catch { /* keep stored / payload total */ }
+
+  try {
+    const { items, complete } = await listAdjustments(txnId);
+    refundsComplete = complete;
+    fetchedRefunds = [];
+    for (const adj of items) {
+      if (!isApprovedRefundOrChargeback(adj)) continue;
+      if (isTypedFull(adj)) anyTypedFull = true;
+      const m = approvedRefundAmount(adj);
+      if (!m) { hasUnparsedRefund = true; continue; }
+      rememberRefundAmount(txnId, m);
+      fetchedRefunds.push(m);
+    }
+  } catch {
+    fetchedRefunds = null;
+    refundsComplete = false;
+  }
+
+  const storedRefunds = storedRefundAmounts(txnId);
+  if (!opts.thisRefund && !fetchedRefunds?.some((r) => r.id === opts.adjustmentId) && !storedRefunds.some((r) => r.id === opts.adjustmentId)) {
+    hasUnparsedRefund = true;
+  }
+
+  const res = decideRefundStatus({
+    approved: true,
+    typedFull: anyTypedFull,
+    thisRefund: opts.thisRefund,
+    storedRefunds,
+    storedTotal: storedTxnTotal(txnId),
+    fetchedTotal,
+    fetchedRefunds,
+    refundsComplete,
+    hasUnparsedRefund,
+  });
+  return { resolution: res === 'ignored' ? 'inconclusive' : res, subscriptionId, customerId };
+}
+
+/** type=full stays full; otherwise approved refunds covering the tax-inclusive total count as full; missing evidence is inconclusive. */
+async function resolveRefundStatus(d: any): Promise<RefundResolution> {
   const approved = isApprovedRefundOrChargeback(d);
+  if (!approved) return 'ignored';
   const typedFull = isTypedFull(d);
   const thisRefund = approvedRefundAmount(d);
   if (thisRefund) rememberRefundAmount(d.transaction_id, thisRefund);
-  if (!approved) return false;
-  if (typedFull) return true;
+  if (typedFull) return 'full';
 
-  let storedTotal = storedTxnTotal(d.transaction_id);
   const payloadTxn = moneyFromTotals(d.transaction) ?? moneyFromTotals({ currency_code: d.currency_code, totals: d.transaction_totals ?? d.transaction_total });
-  if (!storedTotal && payloadTxn) { rememberTxnTotal(d.transaction_id, payloadTxn); storedTotal = payloadTxn; }
+  if (!storedTxnTotal(d.transaction_id) && payloadTxn) rememberTxnTotal(d.transaction_id, payloadTxn);
 
-  let fetchedTotal: Money | null = null;
-  let fetchedRefunds: RefundAmt[] | null = null;
-  try {
-    const txn = await api('GET', `/transactions/${encodeURIComponent(d.transaction_id)}`);
-    fetchedTotal = moneyFromTotals(txn);
-    if (fetchedTotal) rememberTxnTotal(d.transaction_id, fetchedTotal);
-  } catch { /* keep stored / payload total */ }
-  try {
-    const list = await listAdjustments(d.transaction_id);
-    fetchedRefunds = [];
-    for (const adj of list) {
-      const m = approvedRefundAmount(adj);
-      if (!m) continue;
-      rememberRefundAmount(d.transaction_id, m);
-      fetchedRefunds.push(m);
-    }
-  } catch { fetchedRefunds = null; }
-
-  return decideRefundIsFull({
-    approved, typedFull, thisRefund,
-    storedRefunds: storedRefundAmounts(d.transaction_id),
-    storedTotal: storedTxnTotal(d.transaction_id),
-    fetchedTotal, fetchedRefunds,
+  const { resolution } = await evaluateRefundCoverage(d.transaction_id, {
+    adjustmentId: String(d.id),
+    typedFull,
+    thisRefund,
+    hasUnparsedThis: !thisRefund,
   });
+  return resolution;
 }
 
 /** Verify `Paddle-Signature: ts=…;h1=…` (HMAC-SHA256 over `${ts}:${rawBody}`), allowing several h1 values during secret rotation. */
@@ -166,6 +204,17 @@ export class PaddleProvider implements BillingProvider {
   async cancel(team: any, when: 'period_end' | 'immediately') {
     await api('POST', `/subscriptions/${team.billing_subscription_id}/cancel`, { effective_from: when === 'immediately' ? 'immediately' : 'next_billing_period' });
   }
+  async subscriptionStatus(subscriptionId: string) {
+    const sub = await api('GET', `/subscriptions/${encodeURIComponent(subscriptionId)}`);
+    return typeof sub?.status === 'string' ? sub.status : null;
+  }
+  async reconcileRefund(input: { adjustmentId: string; transactionId: string; subscriptionId: string | null; customerId: string | null }) {
+    return evaluateRefundCoverage(input.transactionId, {
+      adjustmentId: input.adjustmentId,
+      typedFull: false,
+      thisRefund: null,
+    });
+  }
   async portalUrl(team: any) {
     const s = await api('POST', `/customers/${team.billing_customer_id}/portal-sessions`, team.billing_subscription_id ? { subscription_ids: [team.billing_subscription_id] } : {});
     return s.urls.general.overview as string;
@@ -207,8 +256,9 @@ export class PaddleProvider implements BillingProvider {
       case 'adjustment.created': case 'adjustment.updated': {
         // Refunds (and chargebacks) need approval in Paddle: act only once the adjustment is approved.
         if (!isApprovedRefundOrChargeback(d)) break;
-        const full = await resolveRefundIsFull(d);
-        events.push({ kind: 'refund', adjustmentId: d.id, transactionId: d.transaction_id, subscriptionId: d.subscription_id ?? null, customerId: d.customer_id ?? null, full });
+        const resolution = await resolveRefundStatus(d);
+        if (resolution === 'ignored') break;
+        events.push({ kind: 'refund', adjustmentId: d.id, transactionId: d.transaction_id, subscriptionId: d.subscription_id ?? null, customerId: d.customer_id ?? null, full: resolution === 'full', resolution });
         break;
       }
     }

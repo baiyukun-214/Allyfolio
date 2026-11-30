@@ -1,5 +1,5 @@
 import { payRoutes } from './routes/pay.ts';
-import { installMonitoring } from './lib/monitoring.ts';
+import { installMonitoring, scrubUrl } from './lib/monitoring.ts';
 import Fastify from 'fastify';
 import formbody from '@fastify/formbody';
 import cookie from '@fastify/cookie';
@@ -14,7 +14,24 @@ import { localeHook } from './routes/guard.ts';
 
 export async function buildServer() {
   db();
-  const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' }, trustProxy: true, bodyLimit: 64 * 1024 });
+  const app = Fastify({
+    logger: {
+      level: process.env.LOG_LEVEL ?? 'info',
+      serializers: {
+        req(req) {
+          return {
+            method: req.method,
+            url: scrubUrl(req.url),
+            host: req.host,
+            remoteAddress: req.ip,
+            remotePort: req.socket?.remotePort,
+          };
+        },
+      },
+    },
+    trustProxy: true,
+    bodyLimit: 64 * 1024,
+  });
   installMonitoring(app);
   await app.register(formbody);
   await app.register(cookie, { secret: config.sessionSecret });

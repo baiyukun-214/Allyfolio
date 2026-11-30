@@ -3,19 +3,21 @@ import Base from '../layouts/Base.astro';
 import PageHeader from '../components/PageHeader.astro';
 import Icon from '../components/Icon.astro';
 import { i18n } from '../i18n';
-import { APP_LIVE, appLink } from '../lib/api';
+import { APP_LIVE, CHECKOUT_LIVE, appLink } from '../lib/api';
 import WeitereLeitfaeden from '../components/WeitereLeitfaeden.astro';
 const { t, l } = i18n(Astro.url.pathname);
 const A = t.agenciesPage;
 const icons = ['layers', 'file', 'users', 'clock', 'globe', 'ticket'];
-const cta = APP_LIVE ? `${appLink('/signup', 'de')}&plan=agency` : l('/#waitlist');
+const cta = CHECKOUT_LIVE ? `${appLink('/signup', 'de')}&plan=agency` : APP_LIVE ? appLink('/signup', 'de') : l('/#waitlist');
+const ctaLabel = CHECKOUT_LIVE ? A.cta : APP_LIVE ? t.nav.signup : t.plans.join;
 ---
 <Base title={A.title} description={A.description} hasTranslation={false}>
   <PageHeader eyebrow={A.eyebrow} title={A.h1} lead={A.lead}>
     <div class="mt-8 flex flex-wrap gap-3">
-      <a href={cta} class="btn btn-primary px-6">{A.cta}</a>
+      <a href={cta} class="btn btn-primary px-6">{ctaLabel}</a>
       <a href="#samples" class="btn btn-secondary px-6">{A.samplesH}</a>
     </div>
+    {!CHECKOUT_LIVE && <p class="mt-3 text-sm text-muted">{t.plans.checkoutClosed}</p>}
   </PageHeader>
   <section aria-labelledby="agency-points" class="mx-auto max-w-6xl px-4 py-16">
     <h2 id="agency-points" class="sr-only">{A.title}</h2>
@@ -44,7 +46,8 @@ const cta = APP_LIVE ? `${appLink('/signup', 'de')}&plan=agency` : l('/#waitlist
       <h2 id="agency-honest" class="text-2xl font-bold tracking-tight text-ink">{A.honestH}</h2>
       <p class="mt-4 text-muted leading-relaxed">{A.honest}</p>
       <p class="mt-4 text-muted leading-relaxed">{A.avvNote} <a href={l('/dpa')} class="text-brand-700 underline underline-offset-4">{A.avvLink}</a>.</p>
-      <a href={cta} class="btn btn-primary mt-8 px-6">{A.cta}</a>
+      <a href={cta} class="btn btn-primary mt-8 px-6">{ctaLabel}</a>
+      {!CHECKOUT_LIVE && <p class="mt-3 text-sm text-muted">{t.plans.checkoutClosed}</p>}
     </div>
   </section>
   <WeitereLeitfaeden />

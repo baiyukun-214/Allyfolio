@@ -4,6 +4,7 @@ import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..', 'dist');
+const checkout = process.env.PUBLIC_APP_LIVE !== 'false' && process.env.PUBLIC_CHECKOUT_ENABLED === 'true';
 const fail = (msg) => { console.error(msg); process.exit(1); };
 const html = (rel) => {
   const p = resolve(root, rel);
@@ -31,7 +32,11 @@ must(agency, /Paddle/, 'agency MoR');
 must(agency, /30/, 'agency refund window');
 must(agency, /\/samples\/allyfolio-beispielbericht-de\.pdf/, 'std sample link');
 must(agency, /\/samples\/allyfolio-whitelabel-beispielbericht-de\.pdf/, 'wl sample link');
-must(agency, /signup\?lang=de(?:&amp;|&)plan=agency/, 'agency signup CTA');
+if (checkout) must(agency, /signup\?lang=de(?:&amp;|&)plan=agency/, 'agency signup CTA');
+else {
+  if (/plan=agency/.test(agency)) fail('agency page: must not carry ?plan=agency when checkout is closed');
+  must(agency, /Bezahlte Tarife sind noch nicht verfügbar/, 'agency checkout-closed notice');
+}
 must(agency, /57\s*%/, '57% caveat');
 if (/zertifiziert|garantiert|rechtssicher|manipulationssicher|demnächst|bald verfügbar|kostenlose Testphase|free trial/i.test(agency)) {
   fail('agency page: forbidden wording');
@@ -75,16 +80,20 @@ must(deNav, /Ratgeber\s*\(EN\)|Über uns\s*\(EN\)/, 'de nav English-only label')
 if (/href="[^"]*\/de\/about"/.test(deNav)) fail('de nav must not invent /de/about');
 must(deNav, /fuer-agenturen/, 'de nav agencies link');
 
-// FreeScan dual CTAs (built HTML default hrefs; JS fills site= after a scan)
+// FreeScan dual CTAs when checkout is enabled (honest account/waitlist CTA when closed)
 const enScan = html('free-scan.html');
 const deScan = html('de/free-scan.html');
-must(enScan, /plan=starter/, 'en freescan starter plan');
-must(enScan, /plan=oneoff/, 'en freescan one-off plan');
-must(enScan, /€19\/mo/, 'en freescan starter price');
-must(enScan, /€49/, 'en freescan one-off price');
-must(deScan, /plan=starter/, 'de freescan starter plan');
-must(deScan, /plan=oneoff/, 'de freescan one-off plan');
-must(deScan, /19\s*€\/Monat|€19\/Monat|19 €\/Monat/, 'de freescan starter price');
+if (checkout) {
+  must(enScan, /plan=starter/, 'en freescan starter plan');
+  must(enScan, /plan=oneoff/, 'en freescan one-off plan');
+  must(enScan, /€19\/mo/, 'en freescan starter price');
+  must(enScan, /€49/, 'en freescan one-off price');
+  must(deScan, /plan=starter/, 'de freescan starter plan');
+  must(deScan, /plan=oneoff/, 'de freescan one-off plan');
+  must(deScan, /19\s*€\/Monat|€19\/Monat|19 €\/Monat/, 'de freescan starter price');
+} else {
+  if (/id="oneoff-cta"/.test(enScan) || /id="oneoff-cta"/.test(deScan)) fail('freescan: must not render oneoff CTA when checkout is closed');
+}
 
 // P1: German AVV + BFSG landing
 const BANNED = /compliant|certified|guarantee|konform|zertifiziert|garantiert|rechtssicher|tamper-proof|manipulationssicher|coming soon|demnächst|bald verfügbar|free trial|kostenlos testen|kostenlose Testphase/i;

@@ -1,18 +1,21 @@
 ---
 import Base from '../layouts/Base.astro';
 import PageHeader from '../components/PageHeader.astro';
-import { API_BASE, APP_LIVE, APP_URL, appLink } from '../lib/api';
+import { API_BASE, APP_LIVE, CHECKOUT_LIVE, APP_URL, appLink } from '../lib/api';
 import { i18n } from '../i18n';
 import { scanErrorsDe } from '../i18n/scan-errors';
 const { t, l, lang } = i18n(Astro.url.pathname);
 const S = t.scan;
 const cls: Record<string, string> = { critical: 'text-red-700 bg-red-50', serious: 'text-red-700 bg-red-50', moderate: 'text-amber-800 bg-amber-50', minor: 'text-muted bg-slate-100' };
+const ctaHeading = CHECKOUT_LIVE ? S.monitorH : APP_LIVE ? S.saveH : S.waitlistH;
+const ctaBody = CHECKOUT_LIVE ? S.monitorText : APP_LIVE ? S.saveText : S.waitlistText;
+const ctaTemplate = CHECKOUT_LIVE ? S.monitorCta('{host}') : APP_LIVE ? S.saveCta('{host}') : S.cta;
 const strings = {
   button: S.button, scanning: S.scanning, status: S.status, empty: S.empty, fail: S.fail, network: S.network, scanned: S.scanned, none: S.none,
   done: [S.done(0), S.done(1), S.done(2)], element: [S.element(1), S.element(2)], impacts: S.impacts, dateLocale: t.blog.dateLocale,
   steps: S.steps, stepDone: S.stepDone, stepNow: S.stepNow, eta: S.eta(999), etaLong: S.etaLong, cancelled: S.cancelled,
   scoreAria: S.scoreAria(777), summary: [S.summary(777, 0), S.summary(777, 1), S.summary(777, 888)], cachedAgo: [S.cachedAgo(0), S.cachedAgo(999)],
-  monitorCta: S.monitorCta('{host}'), monitorCtaStarter: S.monitorCtaStarter('{host}'), monitorCtaOneoff: S.monitorCtaOneoff, whatH: S.whatH, whoH: S.whoH, fixH: S.fixH, examplesH: S.examplesH, selector: S.selector,
+  monitorCta: ctaTemplate, ...(CHECKOUT_LIVE ? { monitorCtaStarter: S.monitorCtaStarter('{host}'), monitorCtaOneoff: S.monitorCtaOneoff } : {}), whatH: S.whatH, whoH: S.whoH, fixH: S.fixH, examplesH: S.examplesH, selector: S.selector,
   ruleGuide: S.ruleGuide, understanding: S.understanding, moreElements: S.moreElements(999),
   ...(lang === 'de' ? { errors: scanErrorsDe } : {}),
 };
@@ -24,7 +27,7 @@ const monitorHash = APP_LIVE ? '' : '#waitlist';
   <div class="mx-auto max-w-6xl px-4 py-14 grid gap-10 lg:grid-cols-2 lg:items-start">
     <div>
       <div class="rounded-2xl border border-slate-200 p-6 sm:p-8">
-        <form id="scan-form" class="space-y-4" data-api={API_BASE} data-lang={lang} data-i18n={JSON.stringify(strings)} data-monitor-base={monitorBase} data-monitor-hash={monitorHash} data-app-url={APP_URL} data-app-live={APP_LIVE ? '1' : '0'} novalidate>
+        <form id="scan-form" class="space-y-4" data-api={API_BASE} data-lang={lang} data-i18n={JSON.stringify(strings)} data-monitor-base={monitorBase} data-monitor-hash={monitorHash} data-app-url={APP_URL} data-app-live={APP_LIVE ? '1' : '0'} data-checkout-live={CHECKOUT_LIVE ? '1' : '0'} novalidate>
           <div>
             <label for="scan-url" class="block font-medium text-ink">{S.label}</label>
             <p id="scan-url-hint" class="text-sm text-muted">{S.hint}</p>
@@ -85,12 +88,16 @@ const monitorHash = APP_LIVE ? '' : '#waitlist';
       <div id="result-groups" class="mt-6 space-y-6"></div>
       <p class="mt-6 rounded-xl border-l-4 border-brand-500 bg-brand-50 px-4 py-3 text-sm text-muted"><strong class="text-ink">{S.partLabel}</strong> {S.partText}</p>
       <div class="mt-6 rounded-xl border border-brand-200 bg-brand-50/60 p-5">
-        <h3 class="font-semibold text-ink">{S.monitorH}</h3>
-        <p class="mt-1 text-sm text-muted">{S.monitorText}</p>
-        <div class="mt-4 flex flex-wrap gap-3">
-          <a id="monitor-cta" class="btn btn-primary" href={APP_LIVE ? `${appLink('/signup', lang)}&plan=starter` : l('/#waitlist')}>{S.monitorCtaStarter('this site')}</a>
-          <a id="oneoff-cta" class="btn btn-secondary" href={APP_LIVE ? `${appLink('/signup', lang)}&plan=oneoff` : l('/#waitlist')}>{S.monitorCtaOneoff}</a>
-        </div>
+        <h3 class="font-semibold text-ink">{ctaHeading}</h3>
+        <p class="mt-1 text-sm text-muted">{ctaBody}</p>
+        {CHECKOUT_LIVE ? (
+          <div class="mt-4 flex flex-wrap gap-3">
+            <a id="monitor-cta" class="btn btn-primary" href={`${appLink('/signup', lang)}&plan=starter`}>{S.monitorCtaStarter('this site')}</a>
+            <a id="oneoff-cta" class="btn btn-secondary" href={`${appLink('/signup', lang)}&plan=oneoff`}>{S.monitorCtaOneoff}</a>
+          </div>
+        ) : (
+          <a id="monitor-cta" class="btn btn-primary mt-4" href={APP_LIVE ? appLink('/signup', lang) : l('/#waitlist')}>{APP_LIVE ? t.home.ctaPrimary : S.cta}</a>
+        )}
       </div>
     </section>
   </div>
@@ -188,15 +195,17 @@ const monitorHash = APP_LIVE ? '' : '#waitlist';
       sec.append(ul); groups.append(sec);
     }
     const host = (() => { try { return new URL(j.url).hostname; } catch { return j.url; } })();
-    const planHref = (plan: string) => form.dataset.appLive === '1'
-      ? `${form.dataset.appUrl}/signup?lang=${encodeURIComponent(form.dataset.lang || 'en')}&plan=${plan}&site=${encodeURIComponent(j.url)}`
-      : `${form.dataset.monitorBase}${encodeURIComponent(j.url)}${form.dataset.monitorHash}`;
     const cta = $('monitor-cta') as HTMLAnchorElement;
-    cta.textContent = T.monitorCtaStarter.replace('{host}', host);
-    cta.href = planHref('starter');
-    const one = $('oneoff-cta') as HTMLAnchorElement;
-    one.textContent = T.monitorCtaOneoff;
-    one.href = planHref('oneoff');
+    if (form.dataset.checkoutLive === '1') {
+      const planHref = (plan: string) => `${form.dataset.appUrl}/signup?lang=${encodeURIComponent(form.dataset.lang || 'en')}&plan=${plan}&site=${encodeURIComponent(j.url)}`;
+      cta.textContent = T.monitorCtaStarter.replace('{host}', host);
+      cta.href = planHref('starter');
+      const one = document.getElementById('oneoff-cta') as HTMLAnchorElement | null;
+      if (one) { one.textContent = T.monitorCtaOneoff; one.href = planHref('oneoff'); }
+    } else {
+      cta.textContent = T.monitorCta.replace('{host}', host);
+      cta.href = `${form.dataset.monitorBase}${encodeURIComponent(j.url)}${form.dataset.monitorHash}`;
+    }
     const st = $('sample-title'); st.textContent = st.dataset.after!;
     result.classList.remove('hidden'); result.focus();
   }

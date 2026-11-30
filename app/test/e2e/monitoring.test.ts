@@ -183,3 +183,67 @@ test('scan button: "Scan queued…" only while queued, "Scanning…" while runni
   assert.equal(st.pending, true); assert.deepEqual(st.running, { pages: 44, limit: 200 });
   db.run("DELETE FROM jobs WHERE type = 'site_scan'"); db.run("DELETE FROM scans WHERE id = 'run1'");
 });
+
+test('AF-09: failed pages are excluded from pages_scanned, all-failed scans are marked failed (not done), and report/email counts match', async () => {
+  const { runSiteScan } = await import('../../src/jobs/siteScan.ts');
+  const { reportHtml } = await import('../../src/lib/report.ts');
+  const { sendLatestReport } = await import('../../src/lib/reportMail.ts');
+  const { verifyScanChain } = await import('../../src/lib/evidence.ts');
+
+  // 1) Mixed success + failure: 2 checked pages (/ and /ok) and 1 failing page (/broken -> 500 or 403)
+  let allFail = false;
+  let verTok = '';
+  const fxMix = await fixtureServer({
+    '/': (_q, r) => {
+      if (allFail) { r.writeHead(403, { 'content-type': 'text/html' }); return r.end('forbidden'); }
+      r.writeHead(200, { 'content-type': 'text/html' });
+      r.end(`<!doctype html><html lang="en"><head><title>Mix</title><meta name="allyfolio-verification" content="${verTok}"></head><body><main><h1>Mix</h1><a href="/ok">OK</a><a href="/broken">Broken</a></main></body></html>`);
+    },
+    '/ok': (_q, r) => { r.writeHead(200, { 'content-type': 'text/html' }); r.end('<!doctype html><html lang="en"><head><title>OK</title></head><body><main><p>Fine</p></main></body></html>'); },
+    '/broken': (_q, r) => { r.writeHead(403, { 'content-type': 'text/html' }); r.end('denied'); },
+  });
+  try {
+    const c = client(app);
+    await c.post('/signup', { email: 'af09@example.com', password: 'af09 long password' }, '/signup');
+    const tid = db.get("SELECT team_id AS id FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = 'af09@example.com'").id;
+    db.run("UPDATE teams SET plan = 'starter' WHERE id = ?", tid);
+    const r = await c.post('/app/sites', { name: 'MixSite', origin: fxMix.base });
+    const sitePath = r.headers.location as string;
+    const siteId = sitePath.split('/').pop()!;
+    verTok = (await c.req('GET', sitePath)).body.match(/content="([0-9a-f]{32})"/)![1];
+    await c.post(sitePath + '/verify', {}, sitePath);
+    db.run("DELETE FROM jobs WHERE type = 'site_scan'");
+
+    const scanId = await runSiteScan({ siteId, kind: 'manual' }, {});
+    const sc = db.get('SELECT * FROM scans WHERE id = ?', scanId);
+    assert.equal(sc.status, 'done');
+    assert.equal(sc.pages_scanned, 2, 'only successfully checked pages (/ and /ok) count');
+    const brokenRow = db.get("SELECT * FROM scan_pages WHERE scan_id = ? AND url LIKE '%/broken'", scanId);
+    assert.equal(brokenRow.status, 403);
+    assert.ok(brokenRow.error, 'failed page error preserved in scan_pages');
+    assert.equal(verifyScanChain(siteId).ok, true);
+
+    const htmlOut = reportHtml(scanId!, { name: 'Allyfolio', color: '#1e3a8a', logoDataUri: null, whiteLabel: false }, 'en');
+    assert.match(htmlOut, /2 pages checked/);
+    const mailBefore = sentMail.length;
+    await sendLatestReport({ siteId, recipients: ['r@af09.example'], locale: 'en', kind: 'manual' });
+    assert.match(sentMail[mailBefore].text, /2 pages checked\./);
+
+    const detail = await c.req('GET', `/app/scans/${scanId}`);
+    assert.match(detail.body, /2 pages/);
+    assert.match(detail.body, /id="unscanned-h"/);
+
+    // 2) All pages failing -> status = 'failed', pages_scanned = 0, never masquerades as clean 'done' scan
+    allFail = true;
+    const mailBeforeFail = sentMail.length;
+    const failScanId = await runSiteScan({ siteId, kind: 'manual' }, {});
+    const scFail = db.get('SELECT * FROM scans WHERE id = ?', failScanId);
+    assert.equal(scFail.status, 'failed');
+    assert.equal(scFail.pages_scanned, 0);
+    assert.ok(scFail.error);
+    assert.equal(sentMail.length, mailBeforeFail, 'no alert mail sent for failed scan');
+    assert.equal(db.get("SELECT COUNT(*) AS n FROM scan_pages WHERE scan_id = ? AND error IS NOT NULL", failScanId).n, 1);
+  } finally {
+    fxMix.server.close();
+  }
+});

@@ -72,6 +72,38 @@ export function cumulativeCovers(refunds: RefundAmt[], total: Money): boolean {
   return sum >= total.amount;
 }
 
+export type RefundResolution = 'ignored' | 'full' | 'partial' | 'inconclusive';
+
+/**
+ * Resolve whether approved refunds cover a transaction's tax-inclusive total:
+ * - 'ignored': not an approved refund/chargeback
+ * - 'full': typed full, or approved same-currency refunds already cover the tax-inclusive total
+ * - 'partial': complete evidence proves cumulative approved refunds are strictly below the total
+ * - 'inconclusive': missing transaction total, failed/truncated adjustment listing, or unparseable/mixed-currency data
+ */
+export function decideRefundStatus(input: {
+  approved: boolean;
+  typedFull: boolean;
+  thisRefund: RefundAmt | null;
+  storedRefunds?: RefundAmt[];
+  storedTotal?: Money | null;
+  fetchedTotal?: Money | null;
+  fetchedRefunds?: RefundAmt[] | null;
+  refundsComplete?: boolean;
+  hasUnparsedRefund?: boolean;
+}): RefundResolution {
+  if (!input.approved) return 'ignored';
+  if (input.typedFull) return 'full';
+  const total = input.fetchedTotal ?? input.storedTotal ?? null;
+  const refunds = mergeRefunds(input.storedRefunds, input.fetchedRefunds, input.thisRefund ? [input.thisRefund] : []);
+  if (total && cumulativeCovers(refunds, total)) return 'full';
+  if (!total) return 'inconclusive';
+  if (!input.refundsComplete) return 'inconclusive';
+  if (input.hasUnparsedRefund) return 'inconclusive';
+  if (refunds.some((r) => r.currency !== total.currency)) return 'inconclusive';
+  return 'partial';
+}
+
 /**
  * Whether this approved adjustment should revoke entitlements as a full refund.
  * Only `status=approved` refunds/chargebacks count. Fail-safe: missing totals or mixed currencies → false
@@ -85,11 +117,8 @@ export function decideRefundIsFull(input: {
   storedTotal?: Money | null;
   fetchedTotal?: Money | null;
   fetchedRefunds?: RefundAmt[] | null;
+  refundsComplete?: boolean;
+  hasUnparsedRefund?: boolean;
 }): boolean {
-  if (!input.approved) return false;
-  if (input.typedFull) return true;
-  const total = input.fetchedTotal ?? input.storedTotal ?? null;
-  if (!total) return false;
-  const refunds = mergeRefunds(input.storedRefunds, input.fetchedRefunds, input.thisRefund ? [input.thisRefund] : []);
-  return cumulativeCovers(refunds, total);
+  return decideRefundStatus(input) === 'full';
 }

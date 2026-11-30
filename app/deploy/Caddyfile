@@ -10,20 +10,25 @@ app.allyfolio.com {
 		-Server
 	}
 	# Access log (JSON) for Paddle / bot review diagnosis. Lives on the caddydata volume (/data).
-	# Cookie / Authorization / Set-Cookie stripped so sessions and credentials are not stored.
+	# Cookie / Authorization / Set-Cookie / Referer and sensitive URI tokens (/invite/*, token, t, e, next, code, _ptxn, txn)
+	# are stripped so credentials never enter access logs.
+	# Daily copytruncate + archive pruning in /deploy/prune-logs.sh guarantees logs stay <= 14 days even at low traffic.
 	log {
 		output file /data/logs/access.log {
 			roll_size 50MiB
-			roll_keep 10
+			roll_keep 20
 			roll_keep_for 336h
 		}
 		format filter {
 			wrap json
 			fields {
+				request>uri regexp "(?i)(/invite/|([?&](?:token|t|e|email|next|code|_ptxn|txn)=))[^&#]+" "$1REDACTED"
 				request>headers>Cookie delete
 				request>headers>cookie delete
 				request>headers>Authorization delete
 				request>headers>authorization delete
+				request>headers>Referer delete
+				request>headers>referer delete
 				resp_headers>Set-Cookie delete
 				resp_headers>set-cookie delete
 			}

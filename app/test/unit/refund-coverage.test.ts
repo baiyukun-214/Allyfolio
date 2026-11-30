@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  approvedRefundAmount, cumulativeCovers, decideRefundIsFull, isApprovedRefundOrChargeback, isTypedFull,
+  approvedRefundAmount, cumulativeCovers, decideRefundIsFull, decideRefundStatus, isApprovedRefundOrChargeback, isTypedFull,
   mergeRefunds, moneyFromTotals, parseMinorUnits, refundAmountFromAdjustment,
 } from '../../src/lib/billing/refundCoverage.ts';
 
@@ -89,4 +89,35 @@ test('currency must match; missing totals fail safe; only approved amounts count
   assert.equal(moneyFromTotals({ currency_code: 'eur', details: { totals: { grand_total: '1900' } } })?.currency, 'EUR');
   assert.equal(parseMinorUnits('19.00'), null);
   assert.equal(parseMinorUnits('1900'), 1900n);
+});
+
+test('decideRefundStatus distinguishes full, proven partial, and inconclusive evidence', () => {
+  const a = eur('adj_a', '1000');
+  const b = eur('adj_b', '900');
+  // Complete list & total known & sum < total → proven partial
+  assert.equal(decideRefundStatus({
+    approved: true, typedFull: false, thisRefund: a,
+    fetchedTotal: total, fetchedRefunds: [a], refundsComplete: true,
+  }), 'partial');
+  // Missing total → inconclusive (even if refundsComplete is true)
+  assert.equal(decideRefundStatus({
+    approved: true, typedFull: false, thisRefund: a,
+    fetchedTotal: null, storedTotal: null, fetchedRefunds: [a], refundsComplete: true,
+  }), 'inconclusive');
+  // Truncated / failed adjustment listing → inconclusive when stored slices do not yet cover total
+  assert.equal(decideRefundStatus({
+    approved: true, typedFull: false, thisRefund: b,
+    storedTotal: total, fetchedTotal: total, fetchedRefunds: [b], refundsComplete: false,
+  }), 'inconclusive');
+  // Unparseable approved refund present → inconclusive
+  assert.equal(decideRefundStatus({
+    approved: true, typedFull: false, thisRefund: a,
+    storedTotal: total, fetchedTotal: total, fetchedRefunds: [a], refundsComplete: true, hasUnparsedRefund: true,
+  }), 'inconclusive');
+  // Persisted amounts already prove full coverage even when API fetches fail / are incomplete
+  assert.equal(decideRefundStatus({
+    approved: true, typedFull: false, thisRefund: b,
+    storedRefunds: [a], storedTotal: total,
+    fetchedTotal: null, fetchedRefunds: null, refundsComplete: false,
+  }), 'full');
 });

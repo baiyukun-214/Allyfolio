@@ -1,9 +1,13 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { fixtureServer, client } from './helpers.ts';
-// Fake Paddle API (sandbox shape) – records every request.
+// Fake Paddle API (sandbox shape) – records every request and supports configurable failure modes for recovery tests.
 const calls: { method: string; path: string; body: any }[] = [];
 let fake: any;
+let cancelFailures = new Map<string, number>();
+const subStatuses = new Map<string, string>();
+let af2ApiHealthy = false;
+let af2Truncated = false;
 const SUB = (price: string, extra: any = {}) => ({ id: 'sub_1', status: 'active', customer_id: 'ctm_1', items: [{ price: { id: price } }],
   current_billing_period: { starts_at: new Date(Date.now() - 15 * 86400_000).toISOString(), ends_at: new Date(Date.now() + 15 * 86400_000).toISOString() }, ...extra });
 let envReady!: () => void; const envSet = new Promise<void>((r) => (envReady = r));
@@ -11,18 +15,33 @@ before(async () => {
   fake = await fixtureServer({ '*': (req, res) => {
     let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => {
       const body = b ? JSON.parse(b) : null; calls.push({ method: req.method!, path: req.url!, body });
-      const ok = (data: any) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ data })); };
+      const ok = (data: any, meta?: any) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(meta ? { data, meta } : { data })); };
       if (req.headers.authorization !== 'Bearer pdl_sdbx_test') { res.writeHead(403); return res.end('{}'); }
       if (req.url === '/transactions') return ok({ id: 'txn_1', checkout: { url: 'https://pay.example.test/checkout?_ptxn=txn_1' } });
       if (req.url === '/subscriptions/sub_1' && req.method === 'GET') return ok(SUB('pri_s'));
       if (req.url === '/subscriptions/sub_1' && req.method === 'PATCH') return ok(SUB(body.items[0].price_id));
       if (req.url === '/subscriptions/sub_1/cancel') return ok(SUB('pri_s', { scheduled_change: { action: 'cancel', effective_at: '2030-01-01T00:00:00Z' } }));
       if (req.url === '/transactions/txn_sub') return ok({ id: 'txn_sub', status: 'completed', subscription_id: 'sub_9', customer_id: 'ctm_9', custom_data: { team_id: 'tsync', kind: 'business' } });
+      if (req.url === '/transactions/txn_sub_closed') return ok({ id: 'txn_sub_closed', status: 'completed', subscription_id: 'sub_closed', customer_id: 'ctm_closed', custom_data: { team_id: 'tclosed', kind: 'starter' } });
+      if (req.url === '/transactions/txn_sub_refunded') return ok({ id: 'txn_sub_refunded', status: 'completed', subscription_id: 'sub_r', customer_id: 'ctm_r', custom_data: { team_id: 'tr_closed', kind: 'business' } });
+      if (req.url === '/subscriptions/sub_r' && req.method === 'GET') return ok({ ...SUB('pri_b'), id: 'sub_r', customer_id: 'ctm_r' });
       if (req.url === '/transactions/txn_one') return ok({ id: 'txn_one', status: 'completed', subscription_id: null, customer_id: 'ctm_9', custom_data: { team_id: 'tsync', kind: 'oneoff' }, items: [{ price: { id: 'pri_o' } }] });
+      if (req.url === '/transactions/txn_one_closed') return ok({ id: 'txn_one_closed', status: 'completed', subscription_id: null, customer_id: 'ctm_closed', custom_data: { team_id: 'tclosed', kind: 'oneoff' }, items: [{ price: { id: 'pri_o' } }] });
       if (req.url === '/transactions/txn_wait') return ok({ id: 'txn_wait', status: 'ready', custom_data: { team_id: 'tsync' } });
+      if (req.url === '/transactions/txn_wait_closed') return ok({ id: 'txn_wait_closed', status: 'ready', custom_data: { team_id: 'tclosed' } });
       if (req.url === '/transactions/txn_other') return ok({ id: 'txn_other', status: 'completed', subscription_id: 'sub_9', custom_data: { team_id: 'someone-else' } });
       if (req.url === '/subscriptions/sub_9') return ok({ ...SUB('pri_b'), id: 'sub_9', customer_id: 'ctm_9' });
-      if (/^\/subscriptions\/sub_r[\w]*\/cancel$/.test(req.url!)) return ok({ id: req.url!.split('/')[2], status: 'canceled' });
+      if (req.url === '/subscriptions/sub_closed') return ok({ ...SUB('pri_s'), id: 'sub_closed', customer_id: 'ctm_closed' });
+      if (/^\/subscriptions\/(sub_r|sub_af)[\w]*\/cancel$/.test(req.url!)) {
+        const sid = req.url!.split('/')[2];
+        const rem = cancelFailures.get(sid) ?? 0;
+        if (rem > 0) { cancelFailures.set(sid, rem - 1); res.writeHead(500); return res.end(JSON.stringify({ error: { detail: 'temporary upstream failure' } })); }
+        return ok({ id: sid, status: 'canceled' });
+      }
+      if (req.method === 'GET' && /^\/subscriptions\/sub_af[\w]*$/.test(req.url!)) {
+        const sid = req.url!.split('/')[2];
+        return ok({ ...SUB('pri_s'), id: sid, status: subStatuses.get(sid) ?? 'active' });
+      }
       if (req.url === '/customers/ctm_1/portal-sessions') return ok({ urls: { general: { overview: 'https://portal.example.test/ov' } } });
       const path = (req.url ?? '').split('?')[0];
       if (req.method === 'GET' && /^\/transactions\/txn_rf_/.test(path)) {
@@ -30,6 +49,11 @@ before(async () => {
         const totals = id === 'txn_rf_api_fail' ? null : { grand_total: '1900', total: '1900' };
         if (!totals) { res.writeHead(500); return res.end('{}'); }
         return ok({ id, currency_code: 'EUR', details: { totals } });
+      }
+      if (req.method === 'GET' && /^\/transactions\/txn_af2_/.test(path)) {
+        const id = path.split('/')[2];
+        if (!af2ApiHealthy) { res.writeHead(500); return res.end('{}'); }
+        return ok({ id, subscription_id: id === 'txn_af2_rec' ? 'sub_af2_rec' : id === 'txn_af2_part' ? 'sub_af2_part' : null, customer_id: 'ctm_af2', currency_code: 'EUR', details: { totals: { grand_total: '1900', total: '1900' } } });
       }
       if (req.method === 'GET' && path === '/adjustments') {
         const u = new URL(req.url!, 'http://paddle.test');
@@ -40,6 +64,25 @@ before(async () => {
           { id: 'adj_rf_pending', action: 'refund', status: 'pending_approval', type: 'partial', transaction_id: txn, currency_code: 'EUR', totals: { total: '1900' } },
         ]);
         if (txn === 'txn_rf_api_fail') { res.writeHead(500); return res.end('{}'); }
+        if (txn.startsWith('txn_af2_')) {
+          if (af2Truncated) {
+            return ok(
+              [{ id: 'adj_af2_p1', action: 'refund', status: 'approved', type: 'partial', transaction_id: txn, currency_code: 'EUR', totals: { total: '1000' } }],
+              { pagination: { has_more: true } }
+            );
+          }
+          if (!af2ApiHealthy) { res.writeHead(500); return res.end('{}'); }
+          if (txn === 'txn_af2_rec') return ok([
+            { id: 'adj_af2_r1', action: 'refund', status: 'approved', type: 'partial', transaction_id: txn, currency_code: 'EUR', totals: { total: '1000' } },
+            { id: 'adj_af2_r2', action: 'refund', status: 'approved', type: 'partial', transaction_id: txn, currency_code: 'EUR', totals: { total: '900' } },
+            { id: 'adj_af2_pend', action: 'refund', status: 'pending_approval', type: 'partial', transaction_id: txn, currency_code: 'EUR', totals: { total: '500' } },
+            { id: 'adj_af2_rej', action: 'refund', status: 'rejected', type: 'partial', transaction_id: txn, currency_code: 'EUR', totals: { total: '500' } },
+            { id: 'adj_af2_cred', action: 'credit', status: 'approved', type: 'partial', transaction_id: txn, currency_code: 'EUR', totals: { total: '500' } },
+          ]);
+          if (txn === 'txn_af2_part') return ok([
+            { id: 'adj_af2_p1', action: 'refund', status: 'approved', type: 'partial', transaction_id: txn, currency_code: 'EUR', totals: { total: '1000' } },
+          ]);
+        }
         return ok([]);
       }
       res.writeHead(404); res.end('{}');
@@ -423,4 +466,194 @@ test('Paddle.js checkout locale follows the UI language', async () => {
   assert.match(r.body, />Kasse</);
   r = await c.req('GET', '/pay?lang=en');
   assert.match(r.body, /id="paddle-pay"[^>]*data-locale="en"/);
+});
+
+test('AF-01: full-refund cancel failure persists recovery job, retries with backoff, converges on already-canceled, and never cancels a newer subscription', async () => {
+  const { workOnce } = await import('../../src/jobs/worker.ts');
+  const { applyBillingEvents } = await import('../../src/lib/billing/index.ts');
+  const silentLog = { info: () => {}, warn: () => {}, error: () => {} };
+
+  // 1) Cancel API fails twice, then succeeds on worker retry
+  db.run("INSERT INTO teams (id, name, created_at) VALUES ('taf1', 'AF1', '2026-01-01')");
+  await send('subscription.created', { ...SUB('pri_s'), id: 'sub_af1_fail', customer_id: 'ctm_af1', custom_data: { team_id: 'taf1', kind: 'starter' } });
+  cancelFailures.set('sub_af1_fail', 2);
+  const r = await send('adjustment.created', adj({ id: 'adj_af1_1', transaction_id: 'txn_af1_1', subscription_id: 'sub_af1_fail', customer_id: 'ctm_af1' }));
+  assert.equal(r.statusCode, 200);
+  assert.deepEqual([team('taf1').plan, team('taf1').billing_subscription_id], ['none', null]);
+
+  const job1 = () => db.get("SELECT * FROM jobs WHERE type = 'cancel_refunded_sub' AND json_extract(payload, '$.subscriptionId') = 'sub_af1_fail'");
+  assert.equal(job1().status, 'queued');
+  assert.equal(job1().attempts, 1);
+  assert.ok(job1().last_error, 'cancel error recorded for visibility');
+  assert.ok(Date.parse(job1().run_at) > Date.now() + 30_000, 'backoff pushed run_at forward');
+
+  // Replaying same event or adjustment does not duplicate jobs or revoke again
+  await send('adjustment.updated', adj({ id: 'adj_af1_1', transaction_id: 'txn_af1_1', subscription_id: 'sub_af1_fail', customer_id: 'ctm_af1' }));
+  assert.equal(db.get("SELECT COUNT(*) AS n FROM jobs WHERE type = 'cancel_refunded_sub' AND json_extract(payload, '$.subscriptionId') = 'sub_af1_fail'").n, 1);
+
+  // Worker attempt 2 (still failing) -> backoff increases, stays queued
+  db.run("UPDATE jobs SET run_at = '2020-01-01T00:00:00Z' WHERE id = ?", job1().id);
+  assert.equal(await workOnce(silentLog), true);
+  assert.equal(job1().status, 'queued');
+  assert.equal(job1().attempts, 2);
+
+  // Late "active" update for refunded sub cannot reactivate; meanwhile customer creates a NEW subscription
+  await send('subscription.updated', { ...SUB('pri_s'), id: 'sub_af1_fail', customer_id: 'ctm_af1', custom_data: { team_id: 'taf1', kind: 'starter' } });
+  assert.equal(team('taf1').plan, 'none');
+  await send('subscription.created', { ...SUB('pri_b'), id: 'sub_af1_new', customer_id: 'ctm_af1', custom_data: { team_id: 'taf1', kind: 'business' } });
+  assert.equal(team('taf1').plan, 'business');
+  assert.equal(team('taf1').billing_subscription_id, 'sub_af1_new');
+
+  // Worker attempt 3 (Paddle succeeds): cancels ONLY sub_af1_fail, leaving sub_af1_new intact
+  const cancelsNewBefore = calls.filter((c) => c.path === '/subscriptions/sub_af1_new/cancel').length;
+  db.run("UPDATE jobs SET run_at = '2020-01-01T00:00:00Z' WHERE id = ?", job1().id);
+  assert.equal(await workOnce(silentLog), true);
+  assert.equal(job1().status, 'done');
+  assert.equal(team('taf1').plan, 'business');
+  assert.equal(team('taf1').billing_subscription_id, 'sub_af1_new');
+  assert.equal(calls.filter((c) => c.path === '/subscriptions/sub_af1_new/cancel').length, cancelsNewBefore);
+
+  // 2) Timeout/error where Paddle actually already canceled the subscription -> converges to done
+  db.run("INSERT INTO teams (id, name, created_at) VALUES ('taf1b', 'AF1b', '2026-01-01')");
+  await send('subscription.created', { ...SUB('pri_s'), id: 'sub_af1_already', customer_id: 'ctm_af1b', custom_data: { team_id: 'taf1b', kind: 'starter' } });
+  cancelFailures.set('sub_af1_already', 5);
+  subStatuses.set('sub_af1_already', 'canceled');
+  await send('adjustment.created', adj({ id: 'adj_af1_2', transaction_id: 'txn_af1_2', subscription_id: 'sub_af1_already', customer_id: 'ctm_af1b' }));
+  const job2 = db.get("SELECT * FROM jobs WHERE type = 'cancel_refunded_sub' AND json_extract(payload, '$.subscriptionId') = 'sub_af1_already'");
+  assert.equal(job2.status, 'done', 'converged by checking subscription status at Paddle');
+
+  // 3) Crash window between local commit and external cancel call -> recovered on restart by worker
+  db.run("INSERT INTO teams (id, name, created_at) VALUES ('taf1c', 'AF1c', '2026-01-01')");
+  await send('subscription.created', { ...SUB('pri_s'), id: 'sub_af1_crash', customer_id: 'ctm_af1c', custom_data: { team_id: 'taf1c', kind: 'starter' } });
+  const cancelsCrashBefore = calls.filter((c) => c.path === '/subscriptions/sub_af1_crash/cancel').length;
+  const queuedIds: number[] = [];
+  applyBillingEvents('evt_crash_win', 'adjustment.created', [{
+    kind: 'refund', adjustmentId: 'adj_af1_crash', transactionId: 'txn_af1_crash', subscriptionId: 'sub_af1_crash', customerId: 'ctm_af1c', full: true, resolution: 'full',
+  }], queuedIds);
+  assert.equal(queuedIds.length, 1);
+  assert.equal(calls.filter((c) => c.path === '/subscriptions/sub_af1_crash/cancel').length, cancelsCrashBefore, 'not canceled before crash');
+  assert.equal(await workOnce(silentLog), true);
+  assert.equal(calls.filter((c) => c.path === '/subscriptions/sub_af1_crash/cancel').length, cancelsCrashBefore + 1, 'worker finishes cancel after restart');
+  assert.equal(db.get('SELECT status FROM jobs WHERE id = ?', queuedIds[0]).status, 'done');
+});
+
+test('AF-02: inconclusive cumulative refund evidence queues reconciliation without marking partial, and settles once Paddle API recovers', async () => {
+  const { workOnce } = await import('../../src/jobs/worker.ts');
+  const silentLog = { info: () => {}, warn: () => {}, error: () => {} };
+  const money = (total: string) => ({ currency_code: 'EUR', totals: { total, grand_total: total }, items: [{ item_id: 'txnitm_x', type: 'partial', amount: total }] });
+
+  // 1) API fails while only the second slice arrives -> inconclusive (NOT partial), queued for reconciliation
+  af2ApiHealthy = false;
+  af2Truncated = false;
+  db.run("INSERT INTO teams (id, name, created_at) VALUES ('taf2', 'AF2', '2026-01-01')");
+  await send('subscription.created', { ...SUB('pri_s'), id: 'sub_af2_rec', customer_id: 'ctm_af2', custom_data: { team_id: 'taf2', kind: 'starter' } });
+  let r = await send('adjustment.created', adj({ id: 'adj_af2_r2', type: 'partial', transaction_id: 'txn_af2_rec', subscription_id: 'sub_af2_rec', customer_id: 'ctm_af2', ...money('900') }));
+  assert.equal(r.statusCode, 200);
+  assert.equal(team('taf2').plan, 'starter', 'not revoked while evidence is inconclusive');
+  assert.equal(db.get("SELECT type FROM billing_events WHERE id = 'refund:adj_af2_r2'")?.type, 'refund_pending');
+  const recJob = () => db.get("SELECT * FROM jobs WHERE type = 'reconcile_refund' AND json_extract(payload, '$.transactionId') = 'txn_af2_rec'");
+  assert.equal(recJob().status, 'queued');
+
+  // Worker tries while API is still down -> stays queued with backoff
+  assert.equal(await workOnce(silentLog), true);
+  assert.equal(recJob().status, 'queued');
+  assert.equal(recJob().attempts, 1);
+
+  // API recovers (returns 1900 total and both approved slices 1000+900, ignoring pending/rejected/credit) -> no new webhook needed
+  af2ApiHealthy = true;
+  db.run("UPDATE jobs SET run_at = '2020-01-01T00:00:00Z' WHERE id = ?", recJob().id);
+  assert.equal(await workOnce(silentLog), true);
+  assert.equal(recJob().status, 'done');
+  assert.deepEqual([team('taf2').plan, team('taf2').billing_subscription_id], ['none', null]);
+  assert.equal(db.get("SELECT type FROM billing_events WHERE id = 'refund:adj_af2_r2'")?.type, 'refund_full');
+  assert.equal(calls.filter((c) => c.path === '/subscriptions/sub_af2_rec/cancel').length, 1);
+
+  // 2) Truncated /adjustments pagination (has_more=true, no cursor) -> inconclusive until complete list arrives
+  af2ApiHealthy = true;
+  af2Truncated = true;
+  db.run("INSERT INTO teams (id, name, created_at) VALUES ('taf2p', 'AF2p', '2026-01-01')");
+  await send('subscription.created', { ...SUB('pri_s'), id: 'sub_af2_part', customer_id: 'ctm_af2p', custom_data: { team_id: 'taf2p', kind: 'starter' } });
+  await send('adjustment.created', adj({ id: 'adj_af2_p1', type: 'partial', transaction_id: 'txn_af2_part', subscription_id: 'sub_af2_part', customer_id: 'ctm_af2p', ...money('1000') }));
+  assert.equal(db.get("SELECT type FROM billing_events WHERE id = 'refund:adj_af2_p1'")?.type, 'refund_pending');
+  af2Truncated = false;
+  const partJob = db.get("SELECT * FROM jobs WHERE type = 'reconcile_refund' AND json_extract(payload, '$.transactionId') = 'txn_af2_part'");
+  assert.equal(partJob.status, 'queued');
+  assert.equal(await workOnce(silentLog), true);
+  assert.equal(db.get("SELECT status FROM jobs WHERE id = ?", partJob.id).status, 'done');
+  assert.equal(db.get("SELECT type FROM billing_events WHERE id = 'refund:adj_af2_p1'")?.type, 'refund_partial');
+  assert.equal(team('taf2p').plan, 'starter', 'genuine partial keeps entitlement');
+
+  // 3) Persisted amounts already prove full coverage even while API fails -> revokes immediately
+  af2ApiHealthy = false;
+  db.run("INSERT INTO teams (id, name, created_at) VALUES ('taf2c', 'AF2c', '2026-01-01')");
+  await send('subscription.created', { ...SUB('pri_s'), id: 'sub_af2_cached', customer_id: 'ctm_af2c', custom_data: { team_id: 'taf2c', kind: 'starter' } });
+  await send('transaction.completed', { id: 'txn_af2_cached', subscription_id: 'sub_af2_cached', currency_code: 'EUR', details: { totals: { grand_total: '1900', total: '1900' } } });
+  await send('adjustment.created', adj({ id: 'adj_af2_c1', type: 'partial', transaction_id: 'txn_af2_cached', subscription_id: 'sub_af2_cached', customer_id: 'ctm_af2c', ...money('1000') }));
+  // Note: adj_af2_c1 was inconclusive when API failed, now second slice arrives while API is STILL down -> stored 1000 + 900 covers 1900!
+  await send('adjustment.created', adj({ id: 'adj_af2_c2', type: 'partial', transaction_id: 'txn_af2_cached', subscription_id: 'sub_af2_cached', customer_id: 'ctm_af2c', ...money('900') }));
+  assert.deepEqual([team('taf2c').plan, team('taf2c').billing_subscription_id], ['none', null]);
+  assert.equal(calls.filter((c) => c.path === '/subscriptions/sub_af2_cached/cancel').length, 1);
+});
+
+test('AF-03: closed checkout switch still fulfills paid return-URL and status sync without reopening new purchases', async () => {
+  const { config } = await import('../../src/config.ts');
+  const prev = config.billing.checkoutEnabled;
+  config.billing.checkoutEnabled = false;
+  try {
+    const c = client(app);
+    await c.post('/signup', { email: 'closedsync@example.com', password: 'closed sync password' }, '/signup');
+    const uid = db.get("SELECT id FROM users WHERE email = 'closedsync@example.com'").id;
+    db.run("INSERT INTO teams (id, name, created_at) VALUES ('tclosed', 'ClosedSync', '2026-01-01')");
+    db.run('DELETE FROM memberships WHERE user_id = ?', uid);
+    db.run("INSERT INTO memberships (team_id, user_id, role, created_at) VALUES ('tclosed', ?, 'owner', '2026-01-01')", uid);
+    db.run("INSERT INTO sites (id, team_id, name, origin, verify_token, verified_at, created_at) VALUES ('sclosed', 'tclosed', 'S', 'https://closedsync.example', 'v', '2026-01-01', '2026-01-01')");
+
+    // New checkout and plan changes remain blocked while checkoutEnabled = false
+    let r = await c.post('/app/billing/checkout', { plan: 'starter' });
+    assert.match(decodeURIComponent(String(r.headers.location ?? '')), /not available/i);
+    r = await c.post('/app/billing/change', { plan: 'business' });
+    assert.match(decodeURIComponent(String(r.headers.location ?? '')), /not available/i);
+
+    // Pending or foreign transactions do NOT grant entitlements
+    await c.req('GET', '/app/billing/status?txn=txn_wait_closed');
+    await c.req('GET', '/app/billing?paid=1&txn=txn_other');
+    assert.equal(team('tclosed').plan, 'none');
+
+    // Non-owner member cannot sync
+    const cm = client(app);
+    await cm.post('/signup', { email: 'closedmem@example.com', password: 'closed member password' }, '/signup');
+    const muid = db.get("SELECT id FROM users WHERE email = 'closedmem@example.com'").id;
+    db.run('DELETE FROM memberships WHERE user_id = ?', muid);
+    db.run("INSERT INTO memberships (team_id, user_id, role, created_at) VALUES ('tclosed', ?, 'member', '2026-01-01')", muid);
+    await cm.req('GET', '/app/billing/status?txn=txn_sub_closed');
+    assert.equal(team('tclosed').plan, 'none');
+
+    // Paid subscription fulfills via status poll and return URL even with checkout closed; scheduled scan created once
+    r = await c.req('GET', '/app/billing/status?txn=txn_sub_closed');
+    assert.equal(JSON.parse(r.body).plan, 'starter');
+    r = await c.req('GET', '/app/billing?paid=1&txn=txn_sub_closed');
+    assert.equal(r.statusCode, 200);
+    assert.match(r.body, /Starter/);
+    assert.equal(db.get("SELECT COUNT(*) AS n FROM jobs WHERE type = 'site_scan' AND json_extract(payload, '$.siteId') = 'sclosed'").n, 1);
+
+    // Concurrent/repeated return + status + webhook for one-off grants exactly 1 credit
+    await Promise.all([
+      c.req('GET', '/app/billing?paid=1&txn=txn_one_closed'),
+      c.req('GET', '/app/billing/status?txn=txn_one_closed'),
+      send('transaction.completed', { id: 'txn_one_closed', subscription_id: null, customer_id: 'ctm_closed', custom_data: { team_id: 'tclosed', kind: 'oneoff' }, items: [{ price: { id: 'pri_o' } }] }),
+    ]);
+    assert.equal(team('tclosed').oneoff_credits, 1);
+
+    // Syncing a previously refunded subscription cannot bypass refunded_sub protection
+    const refundOwner = client(app);
+    await refundOwner.post('/signup', { email: 'refundowner@example.com', password: 'refund owner password' }, '/signup');
+    const ruid = db.get("SELECT id FROM users WHERE email = 'refundowner@example.com'").id;
+    db.run("INSERT INTO teams (id, name, created_at) VALUES ('tr_closed', 'RefundClosed', '2026-01-01')");
+    db.run('DELETE FROM memberships WHERE user_id = ?', ruid);
+    db.run("INSERT INTO memberships (team_id, user_id, role, created_at) VALUES ('tr_closed', ?, 'owner', '2026-01-01')", ruid);
+    await refundOwner.req('GET', '/app/billing/status?txn=txn_sub_refunded');
+    assert.equal(team('tr_closed').plan, 'none');
+  } finally {
+    config.billing.checkoutEnabled = prev;
+  }
 });

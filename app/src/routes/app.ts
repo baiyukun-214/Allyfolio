@@ -18,6 +18,7 @@ import { accountSection } from './account.ts';
 import { emptyState } from '../views/ui.ts';
 import { siteLink } from '../views/layout.ts';
 import { SITE_COOKIE, carriedSite } from './auth.ts';
+import { setSessionTeam } from '../lib/auth.ts';
 
 
 export async function dashboardRoutes(app: FastifyInstance) {
@@ -39,7 +40,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
       ${clients.length ? html`<form method="get" action="/app" class="row" style="gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:16px"><div class="field" style="margin:0"><label for="cf">${C.filter}</label><select id="cf" name="client"><option value="">${C.allClients}</option>${clients.map((c) => html`<option value="${c.id}" ${filter === c.id ? 'selected' : ''}>${c.name}</option>`)}<option value="none" ${filter === 'none' ? 'selected' : ''}>${C.unassigned}</option></select></div><button class="btn btn-secondary" type="submit">${C.filterBtn}</button></form>` : ''}
       ${sites.length ? html`<div class="table-wrap card" style="padding:8px 16px"><table><caption class="sr-only">${D.yourSites}</caption><thead><tr><th scope="col">${D.colSite}</th>${clients.length ? html`<th scope="col">${C.colClient}</th>` : ''}<th scope="col">${D.colOwner}</th><th scope="col">${D.colLast}</th><th scope="col">${D.colSerious}</th></tr></thead><tbody>
         ${sites.map((s) => html`<tr><td><a href="/app/sites/${s.id}">${s.name}</a><br><span class="muted small">${s.origin}</span></td>${clients.length ? html`<td>${s.client_id ? html`<a href="/app/clients/${s.client_id}">${s.client_name}</a>` : '–'}</td>` : ''}<td>${s.verified_at ? html`<span class="pill ok">${D.verified}</span>` : html`<span class="pill imp-moderate">${D.notVerified}</span>`}</td><td>${localTime(s.last_scan, l)}</td><td>${s.last_serious ?? '–'}</td></tr>`)}
-      </tbody></table></div>` : filter !== null ? html`<p>${C.noSites}</p>` : emptyState(D.emptySitesH, ctx.team.plan === 'none' && config.billing.checkoutEnabled ? D.emptySitesNoPlan : D.emptySitesText, ctx.team.plan === 'none' && config.billing.checkoutEnabled
+      </tbody></table></div>` : filter !== null ? html`<p>${C.noSites}</p>` : emptyState(D.emptySitesH, ctx.team.plan === 'none' && config.billing.checkoutEnabled ? D.emptySitesNoPlan : !plan.frequency && ctx.team.oneoff_credits <= 0 && !config.billing.checkoutEnabled ? D.emptySitesClosedText : D.emptySitesText, ctx.team.plan === 'none' && config.billing.checkoutEnabled
             ? html`<div class="row" style="justify-content:center"><a class="btn btn-primary" href="/app/billing">${D.emptySitesPlanLink}</a><a class="btn btn-secondary" href="#name">${D.addH}</a></div>`
             : html`<a class="btn btn-primary" href="#name">${D.addH}</a>`)}
       <h2>${D.addH}</h2>
@@ -147,6 +148,15 @@ export async function dashboardRoutes(app: FastifyInstance) {
     if (ctx.role !== 'owner') return back(reply, '/app/team', 'err', T(req, ctx).dash.ownerOnlyRemoveM);
     run("DELETE FROM memberships WHERE team_id = ? AND user_id = ? AND role != 'owner'", ctx.team.id, (req.body as any).user_id);
     return back(reply, '/app/team', 'ok', T(req, ctx).dash.memberRemoved);
+  });
+
+  app.post('/app/team/switch', async (req, reply) => {
+    const ctx = requireUser(req, reply); if (!ctx) return;
+    const teamId = String((req.body as any)?.team_id ?? '');
+    if (!setSessionTeam(req, ctx.user.id, teamId)) return reply.code(403).type('text/plain').send(T(req, ctx).dash.teamSwitchInvalid);
+    const rawNext = String((req.body as any)?.next ?? '');
+    const next = rawNext.startsWith('/app') && !rawNext.startsWith('//') && !rawNext.startsWith('/\\') && !rawNext.includes('/sites/') ? rawNext : '/app';
+    return reply.redirect(next, 303);
   });
 
   app.get('/app/settings', async (req, reply) => {

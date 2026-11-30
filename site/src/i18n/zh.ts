@@ -22,7 +22,7 @@ export const zh: Dict = {
     pageTitle: '候补名单', back: '返回首页',
   },
   plans: {
-    recommended: '推荐', forAgencies: '面向代理商', perMonth: '/月', exVat: '不含增值税', join: '加入候补名单', start: '开始使用', joinFor: '–',
+    recommended: '推荐', forAgencies: '面向代理商', perMonth: '/月', exVat: '不含增值税', join: '加入候补名单', start: '开始使用', checkoutClosed: '付费方案尚未开放', joinFor: '–',
     oneoffTitle: '单次报告', oneoffText: '1 个网站，最多 100 个页面，单次扫描并提供 PDF 报告。无需订阅。', tabsLabel: '方案类型', tabSubs: '订阅套餐', tabOneoff: '一次性报告', oneoffPer: '一次性', oneoffFeatures: ['1 个网站', '最多 100 个页面', '单次扫描', 'PDF 报告', '无需订阅'], oneoffSr: '– 单次报告',
     items: {
       starter: { name: '入门版', blurb: '适合单个小型企业网站。', features: ['1 个网站', '最多 100 个页面', '每周扫描', '12 个月证据历史', 'PDF 报告导出', '1 个席位'], extra: ['带时间戳的审计记录', '无障碍声明草稿'] },
@@ -112,6 +112,9 @@ export const zh: Dict = {
     monitorCta: (host: string) => `每周监测 ${host} →`,
     monitorCtaStarter: (host: string) => `监测 ${host} — €19/月`,
     monitorCtaOneoff: '单次报告 — €49',
+    saveH: '在您的账户中保存此网站', saveText: '创建账户以验证网站所有权并记录 WCAG 2.2 人工检查清单。用于定期扫描和 PDF 报告的付费方案尚未开放。',
+    saveCta: (host: string) => `将 ${host} 添加到您的账户 →`,
+    waitlistH: '持续关注这个网站', waitlistText: '定期扫描与证据记录正在筹备中。加入候补名单，以便在付费方案开放时收到通知。',
     whatH: '含义', whoH: '受影响的人群', fixH: '修复方法', examplesH: '未通过的元素', selector: '选择器',
     ruleGuide: '规则说明（Deque）', understanding: 'WCAG 理解文档', moreElements: (n: number) => `另有 ${n} 个`,
     sampleAfter: '示例报告（供对比）',
@@ -121,7 +124,7 @@ export const zh: Dict = {
   blog: {
     title: '博客', description: '面向中小企业和代理商的实用文章：《欧洲无障碍法案》、BFSG 与网页无障碍测试。',
     eyebrow: '博客', h1: 'EAA 与无障碍测试笔记', lead: '关于 EAA、BFSG 和无障碍测试的实用、通俗易懂的文章。',
-    tags: '标签', minRead: (n: number) => `阅读约 ${n} 分钟`, allPosts: '← 所有文章', ctaH: '记录您的无障碍工作', ctaP: '定期扫描与带时间戳的证据记录。不使用覆盖层插件。', ctaBtn: '加入候补名单',
+    tags: '标签', minRead: (n: number) => `阅读约 ${n} 分钟`, allPosts: '← 所有文章', ctaH: '记录您的无障碍工作', ctaP: '定期扫描与带时间戳的证据记录。不使用覆盖层插件。', ctaPOpenFree: '创建账户以验证网站并记录人工无障碍检查，或免费扫描单个页面。付费定期扫描方案尚未开放。', ctaBtn: '加入候补名单',
     dateLocale: 'zh-CN',
   },
   visuals: {

@@ -68,11 +68,30 @@ test('plan carry does not promise checkout, and existing subscribers can still c
   const c = client(app);
   let r = await c.req('GET', '/signup?plan=agency&lang=en');
   assert.doesNotMatch(r.body, /straight to checkout/);
+  assert.match(r.body, /Paid plans are not yet available, so checkout for Agency is closed/);
   assert.equal(c.jar.get('af_plan'), undefined);
+  // German visitor gets native German closed-checkout feedback (full DE UI)
+  const deC = client(app);
+  const deR = await deC.req('GET', '/signup?plan=oneoff&lang=de');
+  assert.match(deR.body, /<html lang="de">/);
+  assert.match(deR.body, /Bezahlte Tarife sind noch nicht verfügbar, daher ist der Checkout für Einmal-Bericht geschlossen/);
   r = await c.post('/signup', { email: 'carry-closed@example.com', password: 'carry password long' }, '/signup');
   assert.equal(r.headers.location, '/app');
+  // Add and verify a site on a no-plan account while checkout is closed -> honest empty state, no "Run your first scan"
+  r = await c.post('/app/sites', { name: 'ClosedSite', origin: 'https://closed-site.example' });
+  const sitePath = r.headers.location as string;
+  const sid = sitePath.split('/').pop()!;
+  db.run("UPDATE sites SET verified_at = '2026-01-01', verify_method = 'meta' WHERE id = ?", sid);
+  const sitePage = await c.req('GET', sitePath);
+  assert.doesNotMatch(sitePage.body, /Run your first scan|Scan now|choose a plan|buy a one-off/);
+  assert.match(sitePage.body, /Scheduled scans and PDF reports are not included/);
+  assert.match(sitePage.body, /Open the manual review checklist/);
+  // Comped (plan_override) team retains scanning access even when checkout is closed
   const tid = db.get("SELECT team_id AS id FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = 'carry-closed@example.com'").id;
-  db.run("UPDATE teams SET plan='starter', billing_subscription_id='sub_closed', billing_customer_id='ctm_closed', subscription_status='active' WHERE id = ?", tid);
+  db.run("UPDATE teams SET plan_override = 'starter' WHERE id = ?", tid);
+  const compedSite = await c.req('GET', sitePath);
+  assert.match(compedSite.body, /Scan now/);
+  db.run("UPDATE teams SET plan_override = NULL, plan='starter', billing_subscription_id='sub_closed', billing_customer_id='ctm_closed', subscription_status='active' WHERE id = ?", tid);
   const bill = await c.req('GET', '/app/billing');
   assert.match(bill.body, /action="\/app\/billing\/cancel"/);
   assert.match(bill.body, /action="\/app\/billing\/portal"/);

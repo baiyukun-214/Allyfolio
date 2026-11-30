@@ -8,6 +8,7 @@ import { planOf } from '../lib/plans.ts';
 import { t, normReportLocale, PUBLIC_REPORT_LOCALES, pickerLocales, type Locale, type ReportLocale } from '../i18n.ts';
 import { enqueue } from '../jobs/queue.ts';
 import { requireUser, render, back, ownSite, loc, T, localTime, pg } from './guard.ts';
+import { config } from '../config.ts';
 import { parseRecipients, nextRunAt, unsubOk, unsubscribe, manualSendsToday, MANUAL_SENDS_PER_DAY, SCHEDULES_PER_TEAM, type Frequency } from '../lib/reportMail.ts';
 
 const recipientsError = (E: any, r: any) => r.reason === 'empty' ? E.errEmpty : r.reason === 'tooMany' ? E.errTooMany : E.errInvalid(r.value ?? '');
@@ -26,7 +27,7 @@ export async function emailReportRoutes(app: FastifyInstance) {
     return render(reply, ctx, { title: `${E.h} – ${s.name}`, current: '/app', body: html`
       <p><a href="/app/sites/${s.id}">${E.back}</a></p>
       <h1>${E.h}</h1><p class="muted">${s.name} · ${s.origin}</p><p>${E.lead}</p>
-      ${!allowed ? html`<p class="notice">${planOf(ctx.team.plan).pdf ? Tx.manual.notVerified : E.gate}</p>` : html`
+      ${!allowed ? html`<p class="notice">${planOf(ctx.team.plan).pdf ? Tx.manual.notVerified : (config.billing.checkoutEnabled ? E.gate : E.gateClosed)}</p>` : html`
       <p class="notice">${E.consent}</p>
       <section class="card" aria-labelledby="send-h"><h2 id="send-h" style="margin-top:0">${E.sendH}</h2>
         ${hasScan ? html`<form method="post" action="/app/sites/${s.id}/email-reports/send">${csrfField(req)}
@@ -69,9 +70,12 @@ export async function emailReportRoutes(app: FastifyInstance) {
     const body = (req.body ?? {}) as any;
     const r = parseRecipients(body.recipients); if (!r.ok) return back(reply, path, 'err', recipientsError(E, r));
     if (!get("SELECT 1 FROM scans WHERE site_id = ? AND status = 'done'", s.id)) return back(reply, path, 'err', E.noScan);
-    const pendingN = all<any>("SELECT payload FROM jobs WHERE type = 'report_email_now' AND status IN ('queued','running')").map((j) => JSON.parse(j.payload)).filter((p) => p.teamId === ctx.team.id).reduce((n, p) => n + p.recipients.length, 0);
+    const pendingN = all<any>("SELECT payload FROM jobs WHERE type = 'report_email_now' AND status IN ('queued','running')")
+      .map((j) => JSON.parse(j.payload))
+      .filter((p) => p.teamId === ctx.team.id)
+      .reduce((n, p) => n + p.recipients.filter((rec: string) => !p.runId || !get('SELECT 1 FROM report_deliveries WHERE run_id = ? AND recipient = ?', p.runId, rec)).length, 0);
     if (manualSendsToday(ctx.team.id) + pendingN + r.list.length > MANUAL_SENDS_PER_DAY) return back(reply, path, 'err', E.limit(MANUAL_SENDS_PER_DAY));
-    enqueue('report_email_now', { siteId: s.id, teamId: ctx.team.id, recipients: r.list, locale: normReportLocale(body.locale) ?? 'en', sentBy: ctx.user.id });
+    enqueue('report_email_now', { siteId: s.id, teamId: ctx.team.id, recipients: r.list, locale: normReportLocale(body.locale) ?? 'en', sentBy: ctx.user.id, runId: randomUUID() });
     return back(reply, path, 'ok', E.queued(r.list.length));
   });
 

@@ -52,7 +52,7 @@ async function syncReturn(req: any, ctx: any) {
 export async function billingRoutes(app: FastifyInstance) {
   app.get('/app/billing', async (req, reply) => {
     const ctx = requireUser(req, reply); if (!ctx) return;
-    if (config.billing.checkoutEnabled) await syncReturn(req, ctx);
+    await syncReturn(req, ctx);
     const t = ctx.team, plan = planOf(t.plan), owner = ctx.role === 'owner';
     if (!config.billing.checkoutEnabled) {
       const l = loc(req, ctx), Tx = tr(l), B = Tx.bill; const pn = (id: string) => Tx.plans[id] ?? planOf(id).name;
@@ -83,7 +83,9 @@ export async function billingRoutes(app: FastifyInstance) {
             ${cur ? html`<p class="pill ok">${B.currentPill}</p>` : html`<p class="small muted">${B.checkoutClosed}</p>`}
           </div>`; })}</div>
         <h2>${B.oneoffH}</h2>
-        <div class="card"><p style="margin:0">${B.oneoff(eur(ONE_OFF.priceCents))}</p><p class="small muted">${B.checkoutClosed}</p></div>` });
+        <div class="card"><p style="margin:0">${B.oneoff(eur(ONE_OFF.priceCents))}</p><p class="small muted">${B.checkoutClosed}</p></div>
+        ${(req.query as any).paid ? html`<div id="pay-status" class="notice" role="status" aria-live="polite" data-plan="${t.plan}" data-credits="${String(t.oneoff_credits ?? 0)}" data-done="${B.activeNow}" data-slow="${B.stillProcessing}">${B.processing}</div>
+          <script src="/static/billing-status.js" defer></script>` : ''}` });
     }
     if (t.comped) { const Bc = tr(loc(req, ctx)).bill; const pnc = tr(loc(req, ctx)).plans[plan.id] ?? plan.name;
       // Complimentary plan (admin): no checkout, change, cancel or portal, and no Paddle.js on the page.
@@ -150,7 +152,7 @@ export async function billingRoutes(app: FastifyInstance) {
   // Small JSON status for the post-checkout poll (billing-status.js).
   app.get('/app/billing/status', async (req, reply) => {
     const ctx = requireUser(req, reply); if (!ctx) return;
-    if (config.billing.checkoutEnabled) await syncReturn(req, ctx);
+    await syncReturn(req, ctx);
     const t = ctx.team;
     return reply.header('cache-control', 'no-store').send({ plan: t.plan, status: t.subscription_status ?? null, credits: t.oneoff_credits ?? 0 });
   });
@@ -230,10 +232,14 @@ export async function billingWebhook(app: FastifyInstance) {
     let parsed;
     try { parsed = await prov.parseWebhook(req.body as Buffer, req.headers as any); }
     catch (e) { if (e instanceof WebhookSignatureError) { req.log.warn({ ip: req.ip, hasSignature: !!req.headers['paddle-signature'], bytes: (req.body as Buffer)?.length ?? 0 }, 'billing webhook rejected: invalid signature'); return reply.code(400).send({ error: 'invalid signature' }); } req.log.error(e); return reply.code(400).send({ error: 'bad payload' }); }
-    const cancelNow: string[] = [];
-    const result = applyBillingEvents(parsed.id, parsed.type, parsed.events, cancelNow);
-    // Fully refunded subscriptions: the plan already ended locally; stop renewals at Paddle too (after the transaction).
-    for (const sid of cancelNow) await prov.cancel({ billing_subscription_id: sid }, 'immediately').catch((e: any) => req.log.error(e, 'cancel after full refund failed'));
+    const cancelJobIds: number[] = [];
+    const result = applyBillingEvents(parsed.id, parsed.type, parsed.events, cancelJobIds);
+    // Fully refunded subscriptions: the plan already ended locally and cancel jobs are persisted in the same tx.
+    // Try executing them right away; any failure leaves the job queued with backoff for the worker to retry.
+    if (cancelJobIds.length) {
+      const { runJobNow } = await import('../jobs/worker.ts');
+      for (const jobId of cancelJobIds) await runJobNow(jobId, req.log);
+    }
     return { received: true, result };
   });
 }

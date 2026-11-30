@@ -21,7 +21,7 @@ export const en = {
     pageTitle: 'Waitlist', back: 'Back to the home page',
   },
   plans: {
-    recommended: 'Recommended', forAgencies: 'For Agencies', perMonth: '/month', exVat: 'excl. VAT', join: 'Join the waitlist', start: 'Get started', joinFor: 'for',
+    recommended: 'Recommended', forAgencies: 'For Agencies', perMonth: '/month', exVat: 'excl. VAT', join: 'Join the waitlist', start: 'Get started', checkoutClosed: 'Paid plans are not yet available', joinFor: 'for',
     oneoffTitle: 'One-off report', oneoffText: '1 site, up to 100 pages, a single scan and a PDF report. No subscription.', tabsLabel: 'Plan type', tabSubs: 'Subscriptions', tabOneoff: 'One-off report', oneoffPer: 'one-time', oneoffFeatures: ['1 website', 'Up to 100 pages', 'A single scan', 'PDF report', 'No subscription'], oneoffSr: 'for the one-off report',
     items: {
       starter: { name: 'Starter', blurb: 'For a single small business website.', features: ['1 website', 'Up to 100 pages', 'Weekly scans', '12-month evidence history', 'PDF report export', '1 seat'], extra: ['Timestamped audit trail', 'Draft accessibility statement'] },
@@ -111,6 +111,9 @@ export const en = {
     monitorCta: (host: string) => `Monitor ${host} weekly →`,
     monitorCtaStarter: (host: string) => `Monitor ${host} — €19/mo`,
     monitorCtaOneoff: 'One-off report — €49',
+    saveH: 'Save this site in your account', saveText: 'Create an account to verify ownership and track manual WCAG 2.2 checks. Paid plans for scheduled scans and PDF reports are not yet available.',
+    saveCta: (host: string) => `Add ${host} to your account →`,
+    waitlistH: 'Keep an eye on this site', waitlistText: 'Scheduled scans and an evidence trail are in preparation. Join the waitlist to be told when paid plans open.',
     whatH: 'What it means', whoH: 'Who it affects', fixH: 'How to fix', examplesH: 'Failing elements', selector: 'Selector',
     ruleGuide: 'Rule guide (Deque)', understanding: 'WCAG Understanding', moreElements: (n: number) => `+ ${n} more`,
     sampleAfter: 'Example report (for comparison)',
@@ -144,7 +147,7 @@ export const en = {
   blog: {
     title: 'Blog', description: 'Practical articles on the European Accessibility Act, BFSG and web accessibility testing for SMEs and agencies.',
     eyebrow: 'Blog', h1: 'Notes on the EAA and accessibility testing', lead: 'Practical, plain-English articles on the EAA, BFSG and accessibility testing.',
-    tags: 'Tags', minRead: (n: number) => `${n} min read`, allPosts: '← All posts', ctaH: 'Keep a record of your accessibility work', ctaP: 'Scheduled scans and a timestamped evidence trail. No overlay widget.', ctaBtn: 'Join the waitlist',
+    tags: 'Tags', minRead: (n: number) => `${n} min read`, allPosts: '← All posts', ctaH: 'Keep a record of your accessibility work', ctaP: 'Scheduled scans and a timestamped evidence trail. No overlay widget.', ctaPOpenFree: 'Create an account to verify your site and track manual accessibility checks, or run a free single-page scan. Paid plans for scheduled scans are not yet available.', ctaBtn: 'Join the waitlist',
     dateLocale: 'en-GB',
   },
   visuals: {

@@ -64,7 +64,7 @@ test('scan evidence chain: v1 records stay verifiable, v2 covers every issue fie
   r = ev.verifyScanChain('ec1'); assert.equal(r.ok, true, JSON.stringify(r)); assert.equal(r.pruned, true); assert.deepEqual(r.versions, { v2: 1 });
 });
 
-test('verify-chain --anchor fails when an anchored scan within retention is deleted, allows expired retention', () => {
+test('verify-chain --anchor fails when an anchored scan within retention is deleted, allows expired retention', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'af-anchor-'));
   const dbPath = join(dir, 'test.db');
   const anchorPath = join(dir, 'anchor.json');
@@ -108,6 +108,46 @@ test('verify-chain --anchor fails when an anchored scan within retention is dele
 
     // Anchor pointing to an old scan beyond retention -> allowed (gone)
     writeFileSync(anchorPath, JSON.stringify({ anchored_at: expiredAt, scan_heads: [{ site_id: 's1', scan_id: 'old', finished_at: expiredAt, evidence_hash: 'deadbeef' }], manual_heads: [] }));
+    res = runCli();
+    assert.equal(res.code, 0, res.out);
+
+    // C-01: manual_heads regression coverage
+    const { manualEvidenceHash } = await import('../../src/lib/manualReview.ts');
+    const m1 = { id: 'me1', site_id: 's1', seq: 1, criterion: '1.1.1', status: 'pass', notes: 'ok', assignee_id: null, actor_id: null, created_at: recentAt, scan_anchor: null, prev_hash: null };
+    const h1 = manualEvidenceHash(m1);
+    const m2 = { id: 'me2', site_id: 's1', seq: 2, criterion: '2.1.1', status: 'pass', notes: 'kb ok', assignee_id: null, actor_id: null, created_at: recentAt, scan_anchor: null, prev_hash: h1 };
+    const h2 = manualEvidenceHash(m2);
+    const d3 = new DatabaseSync(dbPath);
+    d3.prepare('INSERT INTO manual_evidence (id, site_id, seq, criterion, status, notes, assignee_id, actor_id, created_at, scan_anchor, prev_hash, hash) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run(m1.id, m1.site_id, m1.seq, m1.criterion, m1.status, m1.notes, m1.assignee_id, m1.actor_id, m1.created_at, m1.scan_anchor, m1.prev_hash, h1);
+    d3.prepare('INSERT INTO manual_evidence (id, site_id, seq, criterion, status, notes, assignee_id, actor_id, created_at, scan_anchor, prev_hash, hash) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run(m2.id, m2.site_id, m2.seq, m2.criterion, m2.status, m2.notes, m2.assignee_id, m2.actor_id, m2.created_at, m2.scan_anchor, m2.prev_hash, h2);
+    d3.close();
+
+    // Matching manual_heads -> passes
+    writeFileSync(anchorPath, JSON.stringify({ anchored_at: recentAt, scan_heads: [], manual_heads: [{ site_id: 's1', seq: 2, hash: h2 }] }));
+    res = runCli();
+    assert.equal(res.code, 0, res.out);
+
+    // Mismatched hash in manual_heads -> must FAIL
+    writeFileSync(anchorPath, JSON.stringify({ anchored_at: recentAt, scan_heads: [], manual_heads: [{ site_id: 's1', seq: 2, hash: '0'.repeat(64) }] }));
+    res = runCli();
+    assert.notEqual(res.code, 0, 'manual_heads hash mismatch must fail');
+    assert.match(res.out, /MISMATCH/);
+
+    // Delete anchored tail entry while site still exists -> must FAIL
+    const d4 = new DatabaseSync(dbPath);
+    d4.prepare("DELETE FROM manual_evidence WHERE site_id = 's1' AND seq = 2").run();
+    d4.close();
+    writeFileSync(anchorPath, JSON.stringify({ anchored_at: recentAt, scan_heads: [], manual_heads: [{ site_id: 's1', seq: 2, hash: h2 }] }));
+    res = runCli();
+    assert.notEqual(res.code, 0, 'deleting anchored manual tail while site exists must fail');
+    assert.match(res.out, /MISSING/);
+
+    // Delete the site itself -> allowed (gone)
+    const d5 = new DatabaseSync(dbPath);
+    d5.prepare("DELETE FROM sites WHERE id = 's1'").run();
+    d5.close();
     res = runCli();
     assert.equal(res.code, 0, res.out);
   } finally {

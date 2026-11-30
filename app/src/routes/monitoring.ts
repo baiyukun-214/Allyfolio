@@ -14,6 +14,8 @@ import { scanSummary, coverageSection, guidance, ruleTitle, snippet } from '../l
 const APP_ELEMENTS = 200;
 import { automatedScore, weeklyTrend, totalIssues } from '../lib/insights.ts';
 import { scoreMini, sevGrid, sevChips, sparkline, emptyState } from '../views/ui.ts';
+import { siteLink } from '../views/layout.ts';
+import { config } from '../config.ts';
 import { checklist, summary as manualSummary } from '../lib/manualReview.ts';
 
 export const fmt = (iso?: string | null, l: Locale = 'en') => fmtDate(iso, l);
@@ -48,32 +50,36 @@ export function siteDetailExtras(req: FastifyRequest, ctx: Ctx, s: any) {
       ${ctx.team.oneoff_credits > 0 ? html`<form method="post" action="/app/sites/${s.id}/oneoff">${csrfField(req)}<button class="btn btn-secondary" type="submit" ${pending ? 'disabled' : ''}>${M.oneoff(ctx.team.oneoff_credits)}</button></form>` : ''}
       ${plan.statement ? html`<a class="btn btn-secondary" href="/app/sites/${s.id}/statement">${M.statementBtn}</a>` : ''}
     </div>
-    <div class="scan-progress" id="scan-progress" ${running ? '' : 'hidden'}><p class="small" id="scan-progress-text">${running ? M.scanning(running.pages_scanned ?? 0, running.page_limit ?? plan.pagesPerSite) : M.scanStarting}</p>
+    ${plan.frequency || ctx.team.oneoff_credits > 0 || running ? html`<div class="scan-progress" id="scan-progress" ${running ? '' : 'hidden'}><p class="small" id="scan-progress-text">${running ? M.scanning(running.pages_scanned ?? 0, running.page_limit ?? plan.pagesPerSite) : M.scanStarting}</p>
       <div class="prog" role="progressbar" aria-label="${M.progressLabel}" aria-valuemin="0" aria-valuemax="${running?.page_limit ?? plan.pagesPerSite ?? 0}" aria-valuenow="${running?.pages_scanned ?? 0}"><span style="width:${running ? Math.round(100 * (running.pages_scanned ?? 0) / Math.max(1, running.page_limit ?? 1)) : 0}%"></span></div></div>
-    <template id="scan-i18n" data-starting="${M.scanStarting}" data-scanning="${M.scanning('{n}' as any, '{limit}' as any)}" data-failed="${M.scanFailed}" data-view="${M.viewScan}" data-dismiss="${M.dismiss}" data-done="${M.scanDone('{n}' as any, '{f}' as any)}" data-btn-scan="${M.scanNow}" data-btn-queued="${M.queued}" data-btn-scanning="${M.scanningBtn}"></template>
-    ${manualSection(s, l)}
+    <template id="scan-i18n" data-starting="${M.scanStarting}" data-scanning="${M.scanning('{n}' as any, '{limit}' as any)}" data-failed="${M.scanFailed}" data-view="${M.viewScan}" data-dismiss="${M.dismiss}" data-done="${M.scanDone('{n}' as any, '{f}' as any)}" data-btn-scan="${M.scanNow}" data-btn-queued="${M.queued}" data-btn-scanning="${M.scanningBtn}"></template>` : ''}
+    ${manualSection(s, l, plan)}
     <section id="history" aria-labelledby="history-h"><h2 id="history-h">${M.historyH}</h2>
     ${scans.length ? html`<div class="card table-wrap" style="padding:8px 16px"><table><caption class="sr-only">${M.historyCaption}</caption>
       <thead><tr><th scope="col">${M.colFinished}</th><th scope="col">${M.colType}</th><th scope="col">${M.colPages}</th><th scope="col">${M.colCounts}</th><th scope="col">${M.colDiff}</th><th scope="col">${M.colHash}</th></tr></thead><tbody>
       ${scans.map((c) => html`<tr><td>${c.status === 'done' ? html`<a href="/app/scans/${c.id}">${lt(c.finished_at, l)}</a>` : html`<span class="pill">${M.statuses[c.status] ?? c.status}</span>`}</td><td>${M.kinds[c.kind] ?? c.kind}</td><td>${c.pages_scanned}</td>
         <td>${sevChips(c, Tx.impacts)}</td><td>${c.new_issues ?? '–'} / ${c.fixed_issues ?? '–'}</td><td><code>${(c.evidence_hash ?? '').slice(0, 12)}</code></td></tr>`)}
-    </tbody></table></div>` : emptyState(M.emptyScansH, M.emptyScansText + (pending ? M.firstQueued : ''))}</section>
+    </tbody></table></div>` : (!plan.frequency && ctx.team.oneoff_credits <= 0 && !pending)
+      ? (config.billing.checkoutEnabled
+        ? emptyState(M.emptyScansH, M.emptyScansNoPlan, html`<a class="btn btn-secondary" href="/app/billing">${M.choosePlanLink}</a>`)
+        : emptyState(M.emptyScansH, M.emptyScansClosed, html`<a class="btn btn-secondary" href="${siteLink(l, '/free-scan')}">${Tx.dash.noPlanClosedLink}</a>`))
+      : emptyState(M.emptyScansH, M.emptyScansText + (pending ? M.firstQueued : ''))}</section>
     <p class="small muted" style="margin-top:24px">${M.removeInSettings} <a href="/app/settings#danger-h">${M.settingsLink}</a>.</p>`;
 }
 
-function manualSection(s: any, l: Locale) {
+function manualSection(s: any, l: Locale, plan: ReturnType<typeof planOf>) {
   const X = t(l).manual, sm = manualSummary(s.id), failing = checklist(s.id).filter((r) => r.status === 'fail');
   return html`<section class="card" aria-labelledby="manual-h" style="margin-top:24px"><h2 id="manual-h" style="margin-top:0">${X.h}</h2>
     <p class="small muted">${X.lead}</p><p>${X.summary(sm)}</p>
     ${failing.length ? html`<p class="small"><strong>${X.failing}:</strong> ${failing.map((r) => r.criterion).join(', ')}</p>` : ''}
     <p><a class="btn btn-secondary" href="/app/sites/${s.id}/manual">${X.open}</a></p></section>
-  ${emailCard(s, l)}`;
+  ${emailCard(s, l, plan)}`;
 }
 
-function emailCard(s: any, l: Locale) {
+function emailCard(s: any, l: Locale, plan: ReturnType<typeof planOf>) {
   const E = t(l).er, n = get<any>('SELECT COUNT(*) AS n FROM report_schedules WHERE site_id = ? AND active = 1', s.id).n;
   return html`<section class="card" aria-labelledby="er-h" style="margin-top:24px"><h2 id="er-h" style="margin-top:0">${E.h}</h2>
-    <p class="small muted">${E.schedH}: ${n ? `${n} ${E.active.toLowerCase()}` : E.schedNone}</p>
+    <p class="small muted">${!plan.pdf && !config.billing.checkoutEnabled ? E.gateClosed : html`${E.schedH}: ${n ? `${n} ${E.active.toLowerCase()}` : E.schedNone}`}</p>
     <p><a class="btn btn-secondary" href="/app/sites/${s.id}/email-reports">${E.open}</a></p></section>`;
 }
 

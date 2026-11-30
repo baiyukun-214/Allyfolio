@@ -31,7 +31,10 @@ export async function runSiteScan(p: SiteScanPayload, log: any = console): Promi
   const queue: string[] = [home, ...disc.pages];
   const queued = new Set(queue.map(pageKey)), seen = new Set<string>(), scanned = new Set<string>();
   let fromLinks = 0;
-  const pages: { url: string; status: number | null; error?: string }[] = []; const issues: Issue[] = [];
+  const okPages: { url: string; status: number | null }[] = [];
+  const failedPages: { url: string; status: number | null; error: string }[] = [];
+  const issues: Issue[] = [];
+  let attempted = 0;
   const next = () => {
     while (queue.length) {
       const u = queue.shift()!, k = pageKey(u);
@@ -45,20 +48,21 @@ export async function runSiteScan(p: SiteScanPayload, log: any = console): Promi
   };
   try {
     let batches = 0;
-    while (pages.length < cap) {
+    while (attempted < cap) {
       if (batches++ && config.scanPageDelayMs) await new Promise((r) => setTimeout(r, config.scanPageDelayMs)); // polite spacing between batches
       const batch: string[] = [];
-      while (batch.length < config.scanConcurrency && pages.length + batch.length < cap) { const u = next(); if (!u) break; batch.push(u); }
+      while (batch.length < config.scanConcurrency && attempted + batch.length < cap) { const u = next(); if (!u) break; batch.push(u); }
       if (!batch.length) break;
+      attempted += batch.length;
       const results = await Promise.all(batch.map((u) => scanPage(u, { collectLinks: true }).catch((e) => ({ url: u, finalUrl: u, status: null, issues: [] as Issue[], links: [] as string[], error: String(e?.message ?? e) }))));
       for (const r of results) {
-        if (r.error) { pages.push({ url: r.url, status: r.status, error: r.error }); skip('error', r.url); continue; }
+        if (r.error) { failedPages.push({ url: r.url, status: r.status, error: r.error }); skip('error', r.url); continue; }
         let final: URL; try { final = new URL(r.finalUrl); } catch { final = new URL(r.url); }
         if (!scope.hosts.has(final.hostname.toLowerCase())) { skip('redirect_away', r.url); continue; }
         const fk = pageKey(final.href);
-        if (scanned.has(fk) || pages.length >= cap) { if (scanned.has(fk)) skip('duplicate', r.url); continue; }
+        if (scanned.has(fk) || okPages.length >= cap) { if (scanned.has(fk)) skip('duplicate', r.url); continue; }
         scanned.add(fk); seen.add(fk);
-        pages.push({ url: final.href, status: r.status });
+        okPages.push({ url: final.href, status: r.status });
         issues.push(...r.issues);
         for (const l of r.links) {
           const c = classifyLink(l, final.href, scope); if (!c) continue;
@@ -67,7 +71,7 @@ export async function runSiteScan(p: SiteScanPayload, log: any = console): Promi
           queued.add(k); queue.push(c.url); fromLinks++;
         }
       }
-      run('UPDATE scans SET pages_scanned = ? WHERE id = ?', pages.length, id); // live page counter for the dashboard
+      run('UPDATE scans SET pages_scanned = ? WHERE id = ?', okPages.length, id); // live count of pages checked
     }
     for (const u of queue) { const k = pageKey(u); if (!seen.has(k)) { seen.add(k); skip('limit', u); } }
     const crawl = {
@@ -75,6 +79,20 @@ export async function runSiteScan(p: SiteScanPayload, log: any = console): Promi
       sitemapFiles: disc.sitemapFiles.slice(0, 10), sitemapFileCount: disc.sitemapFiles.length, sitemapUrls: disc.sitemapUrls, fromSitemap: disc.pages.length, fromLinks,
       skipped: Object.fromEntries([...skipped].map(([k, m]) => [k, { n: m.size, examples: [...m.values()].slice(0, 5) }])),
     };
+    const crawlJson = JSON.stringify(crawl);
+    const pageRows = [...new Map([
+      ...failedPages.map((pg) => [pg.url, { url: pg.url, status: pg.status, error: pg.error as string | null }] as const),
+      ...okPages.map((pg) => [pg.url, { url: pg.url, status: pg.status, error: null as string | null }] as const),
+    ]).values()];
+    if (okPages.length === 0) {
+      const errSummary = failedPages[0]?.error ?? 'No pages could be loaded for scanning';
+      tx(() => {
+        for (const pg of pageRows) run('INSERT OR IGNORE INTO scan_pages (scan_id, url, status, error) VALUES (?,?,?,?)', id, pg.url, pg.status, pg.error);
+        run("UPDATE scans SET status='failed', crawl=?, finished_at=?, pages_scanned=0, error=? WHERE id=?", crawlJson, now(), errSummary.slice(0, 500), id);
+      });
+      log.warn?.({ scan: id, failed: failedPages.length, err: errSummary }, 'site scan failed: 0 pages checked');
+      return id;
+    }
     const prev = get<any>("SELECT id, evidence_hash FROM scans WHERE site_id = ? AND status = 'done' AND id != ? ORDER BY finished_at DESC LIMIT 1", site.id, id);
     const prevFps = new Set(prev ? all<any>('SELECT DISTINCT fingerprint FROM scan_issues WHERE scan_id = ?', prev.id).map((r) => r.fingerprint) : []);
     const curFps = new Set(issues.map((i) => i.fingerprint));
@@ -83,21 +101,19 @@ export async function runSiteScan(p: SiteScanPayload, log: any = console): Promi
     const counts = { critical: 0, serious: 0, moderate: 0, minor: 0 } as Record<string, number>;
     for (const i of issues) counts[i.impact]++;
     const finishedAt = now();
-    const crawlJson = JSON.stringify(crawl);
-    const pageRows = [...new Map(pages.map((pg) => [pg.url, { url: pg.url, status: pg.status, error: pg.error ?? null }])).values()];
     const issueRows: IssueRecord[] = issues.map((i) => ({ page_url: i.pageUrl, rule_id: i.ruleId, impact: i.impact, wcag: i.wcag.join(', '), help: i.help, help_url: i.helpUrl ?? null, target: i.target, html: i.html ?? null, fingerprint: i.fingerprint }));
-    const rec = { id, site_id: site.id, kind: p.kind, finished_at: finishedAt, page_limit: cap, pages_scanned: pages.length, critical: counts.critical, serious: counts.serious,
+    const rec = { id, site_id: site.id, kind: p.kind, finished_at: finishedAt, page_limit: cap, pages_scanned: okPages.length, critical: counts.critical, serious: counts.serious,
       moderate: counts.moderate, minor: counts.minor, new_issues: prev ? newIssues.length : null, fixed_issues: prev ? fixed : null, crawl: crawlJson };
     const hash = evidenceHashV2(prev?.evidence_hash ?? null, rec, pageRows, issueRows);
     tx(() => {
       for (const pg of pageRows) run('INSERT OR IGNORE INTO scan_pages (scan_id, url, status, error) VALUES (?,?,?,?)', id, pg.url, pg.status, pg.error);
       for (const i of issueRows) run('INSERT INTO scan_issues (scan_id, page_url, rule_id, impact, wcag, help, help_url, target, html, fingerprint) VALUES (?,?,?,?,?,?,?,?,?,?)', id, i.page_url, i.rule_id, i.impact, i.wcag, i.help, i.help_url, i.target, i.html, i.fingerprint);
       run(`UPDATE scans SET status='done', crawl=?, finished_at=?, pages_scanned=?, critical=?, serious=?, moderate=?, minor=?, new_issues=?, fixed_issues=?, prev_hash=?, evidence_hash=?, hash_version=? WHERE id=?`,
-        crawlJson, finishedAt, pages.length, counts.critical, counts.serious, counts.moderate, counts.minor, rec.new_issues, rec.fixed_issues, prev?.evidence_hash ?? null, hash, HASH_VERSION, id);
+        crawlJson, finishedAt, okPages.length, counts.critical, counts.serious, counts.moderate, counts.minor, rec.new_issues, rec.fixed_issues, prev?.evidence_hash ?? null, hash, HASH_VERSION, id);
     });
     const newSerious = newIssues.filter((i) => i.impact === 'serious' || i.impact === 'critical');
     if (prev && newSerious.length) await alertTeam(site, id, newSerious);
-    log.info?.({ scan: id, pages: pages.length, issues: issues.length }, 'site scan done');
+    log.info?.({ scan: id, pages: okPages.length, failed: failedPages.length, issues: issues.length }, 'site scan done');
     return id;
   } catch (e: any) {
     run("UPDATE scans SET status='failed', finished_at=?, error=? WHERE id=?", now(), String(e?.message ?? e).slice(0, 500), id);

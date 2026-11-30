@@ -1,9 +1,16 @@
 # EU deployment on one Hetzner Cloud CPX31 (4 vCPU / 8 GB, Falkenstein/Nuremberg/Helsinki). See README "Deploy".
 # Caddy terminates TLS and serves the marketing site; the scanner's browser reaches the internet only via "egress".
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   app:
     build: .
     restart: unless-stopped
+    logging: *default-logging
     env_file: .env
     environment:
       DATABASE_PATH: /data/allyfolio.db
@@ -24,6 +31,7 @@ services:
     build: .
     command: ["npx", "tsx", "src/egress/main.ts"]
     restart: unless-stopped
+    logging: *default-logging
     environment: { EGRESS_PORT: "3128" }
     expose: [ "3128" ]
     healthcheck: { test: ["CMD", "node", "-e", "require('net').connect(3128,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"] }
@@ -31,6 +39,7 @@ services:
   backup:
     image: alpine:3.20
     restart: unless-stopped
+    logging: *default-logging
     entrypoint: ["/deploy/backup-cron.sh"]
     env_file: [ { path: .env, required: false } ]
     environment:
@@ -39,11 +48,13 @@ services:
     volumes:
       - appdata:/data              # read via sqlite3 .backup (online, WAL-safe)
       - ./backups:/backups
+      - caddydata:/caddydata       # daily copytruncate + <=14d pruning of /caddydata/logs/access*.log
       - ./deploy:/deploy:ro
       - ./deploy/rclone:/root/.config/rclone:ro   # optional: rclone.conf for BACKUP_RCLONE_REMOTE
   caddy:
     image: caddy:2
     restart: unless-stopped
+    logging: *default-logging
     ports: [ "80:80", "443:443" ]
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro

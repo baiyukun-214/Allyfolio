@@ -111,6 +111,12 @@ export function db(): DatabaseSync {
     "ALTER TABLE scans ADD COLUMN hash_version INTEGER",
     // Launch invite (npm run waitlist:invite): when the invite went out, so a re-run never mails the same person twice.
     "ALTER TABLE waitlist ADD COLUMN invited_at TEXT",
+    // Active team workspace per session (AF-05): survives across requests without dropping existing owned teams.
+    "ALTER TABLE sessions ADD COLUMN team_id TEXT REFERENCES teams(id) ON DELETE SET NULL",
+    // Per-send-instance + per-recipient state for report email retries and crash deduplication (AF-08).
+    "ALTER TABLE report_deliveries ADD COLUMN run_id TEXT",
+    "ALTER TABLE report_deliveries ADD COLUMN state TEXT",
+    "CREATE UNIQUE INDEX IF NOT EXISTS report_deliveries_run_recipient ON report_deliveries(run_id, recipient) WHERE run_id IS NOT NULL",
   ]) { try { _db.exec(m); } catch { /* already applied */ } }
   return _db;
 }

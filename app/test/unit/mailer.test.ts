@@ -46,3 +46,24 @@ test('report email helpers: recipients parsing, next run times, unsubscribe toke
   const tok = m.unsubToken('s1', 'A@x.de');
   assert.ok(m.unsubOk('s1', 'a@x.de', tok)); assert.ok(!m.unsubOk('s2', 'a@x.de', tok)); assert.ok(!m.unsubOk('s1', 'b@x.de', tok)); assert.ok(!m.unsubOk('s1', 'a@x.de', 'x'));
 });
+
+test('AF-08: ResendMailer sends Idempotency-Key header and classifies transient vs permanent mail errors', async () => {
+  const { isTransientMailError } = await import('../../src/lib/reportMail.ts');
+  const calls: any[] = []; const orig = globalThis.fetch;
+  globalThis.fetch = (async (_url: string, init: any) => {
+    calls.push({ headers: init.headers });
+    return new Response('{"id":"em_idemp"}', { status: 200 });
+  }) as any;
+  try {
+    const rm = new ResendMailer('k', 'https://resend.test', 'Allyfolio <hello@allyfolio.com>');
+    assert.equal(rm.supportsIdempotency, true);
+    await rm.send({ to: 'a@b.de', subject: 's', text: 't', idempotencyKey: 'report:run1:a@b.de' });
+  } finally { globalThis.fetch = orig; }
+  assert.equal(calls[0].headers['idempotency-key'], 'report:run1:a@b.de');
+
+  assert.equal(isTransientMailError(Object.assign(new Error('Resend 429: rate'), { status: 429 })), true);
+  assert.equal(isTransientMailError(new Error('Resend 503: unavailable')), true);
+  assert.equal(isTransientMailError(new Error('network timeout')), true);
+  assert.equal(isTransientMailError(Object.assign(new Error('Resend 422: invalid'), { status: 422 })), false);
+  assert.equal(isTransientMailError(new Error('Resend 400: bad payload')), false);
+});

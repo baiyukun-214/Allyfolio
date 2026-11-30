@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, statSync, utimesSync, readdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { t } from '../../src/i18n.ts';
 // Config is read at import time, so evaluate it in a child process with a controlled environment.
 const evalWith = (env: Record<string, string>, code: string) => execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', code],
@@ -86,4 +89,52 @@ test('closed-checkout copy exists in en and de, without payment prompts or launc
   }
   assert.match(t('en').dash.noPlanClosed, /free scan of one page/);
   assert.match(t('de').dash.noPlanClosed, /kostenlos prüfen/);
+});
+
+test('AF-06 & AF-07: Caddyfile scrubs URI tokens + headers; prune-logs.sh copytruncates active log and deletes archives >= 13d (<= 14d max)', () => {
+  const caddy = readFileSync(new URL('../../deploy/Caddyfile', import.meta.url), 'utf8');
+  assert.match(caddy, /request>uri\s+regexp/);
+  assert.match(caddy, /request>headers>Cookie\s+delete/);
+  assert.match(caddy, /request>headers>Authorization\s+delete/);
+  assert.match(caddy, /resp_headers>Set-Cookie\s+delete/);
+
+  const compose = readFileSync(new URL('../../docker-compose.yml', import.meta.url), 'utf8');
+  assert.match(compose, /caddydata:\/caddydata/);
+  assert.match(compose, /max-size:\s*"10m"/);
+  assert.match(compose, /max-file:\s*"3"/);
+
+  const dir = mkdtempSync(join(tmpdir(), 'af-logs-'));
+  try {
+    const logDir = join(dir, 'logs');
+    mkdirSync(logDir);
+    const active = join(logDir, 'access.log');
+    writeFileSync(active, '{"ts":1000,"msg":"low traffic line"}\n');
+    const activeInoBefore = statSync(active).ino;
+
+    const nowEpoch = Math.floor(Date.now() / 1000);
+    const oldArchive = join(logDir, 'access-daily-old.log');
+    const freshArchive = join(logDir, 'access-daily-fresh.log');
+    writeFileSync(oldArchive, '{"ts":1,"msg":"expired"}\n');
+    writeFileSync(freshArchive, '{"ts":2,"msg":"recent"}\n');
+    // 320h old (>= 312h threshold) vs 120h old (< 312h threshold)
+    utimesSync(oldArchive, nowEpoch - 320 * 3600, nowEpoch - 320 * 3600);
+    utimesSync(freshArchive, nowEpoch - 120 * 3600, nowEpoch - 120 * 3600);
+
+    const script = fileURLToPath(new URL('../../deploy/prune-logs.sh', import.meta.url));
+    execFileSync('/bin/sh', [script], { env: { ...process.env, LOG_DIR: logDir, MAX_AGE_HOURS: '312', NOW_EPOCH: String(nowEpoch) } });
+
+    assert.equal(existsSync(oldArchive), false, 'expired archive (>=13d) removed');
+    assert.equal(existsSync(freshArchive), true, 'recent archive (<13d) kept');
+    assert.equal(statSync(active).size, 0, 'active log truncated without deleting');
+    assert.equal(statSync(active).ino, activeInoBefore, 'active log inode preserved so Caddy FD stays valid');
+    const dailyArchives = readdirSync(logDir).filter((f) => f.startsWith('access-daily-epoch-'));
+    assert.equal(dailyArchives.length, 1);
+    assert.match(readFileSync(join(logDir, dailyArchives[0]), 'utf8'), /low traffic line/);
+
+    // Re-running while active log is empty creates no extra empty archive
+    execFileSync('/bin/sh', [script], { env: { ...process.env, LOG_DIR: logDir, MAX_AGE_HOURS: '312', NOW_EPOCH: String(nowEpoch + 10) } });
+    assert.equal(readdirSync(logDir).filter((f) => f.startsWith('access-daily-epoch-')).length, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -176,3 +176,76 @@ test('plan gate: no paid plan means no forms, no sends, and due schedules are sk
   const exp = JSON.parse((await c.req('GET', '/app/account/export')).body);
   assert.equal(exp.teams[0].report_schedules[0].recipients, 'a@b.de');
 });
+
+test('AF-08: transient failures retry ONLY failed recipients with locked scan context; crash-before-record handles idempotency safely; subsequent runs are not deduplicated', async () => {
+  const { c, team } = await setup('retry@example.com', 'business', 'er4');
+  addScan('er4', 'scan-er4-v1');
+  const P = '/app/sites/er4/email-reports';
+
+  // Reset daily count by creating a fresh team for clean test isolation
+  const before = sentMail.length;
+  await c.post(P + '/send', { recipients: 'ok@r.example, temp@r.example' }, P);
+  const job = () => db.get("SELECT * FROM jobs WHERE type = 'report_email_now' AND json_extract(payload, '$.teamId') = ? ORDER BY id DESC LIMIT 1", team.id);
+  const runId = JSON.parse(job().payload).runId;
+  assert.ok(runId);
+
+  // Attempt 1: ok@ succeeds, temp@ fails with transient 429
+  const orig = mailer.send.bind(mailer);
+  let failTemp = true;
+  mailer.send = async (m: any) => {
+    if (m.to === 'temp@r.example' && failTemp) throw Object.assign(new Error('Resend 429: too many requests'), { status: 429 });
+    return orig(m);
+  };
+  try {
+    assert.equal(await worker.workOnce({}), true);
+    assert.equal(job().status, 'queued', 'transient failure re-queues job with backoff');
+    assert.equal(job().attempts, 1);
+    assert.equal(sentMail.slice(before).map((m) => m.to).join(','), 'ok@r.example');
+
+    // A newer scan finishes before the retry -> retry MUST stay locked to scan-er4-v1
+    db.run("INSERT INTO scans (id, site_id, kind, status, created_at, finished_at, pages_scanned, page_limit, critical, serious, moderate, minor, evidence_hash) VALUES ('scan-er4-v2', 'er4', 'scheduled', 'done', '2026-11-08', '2026-11-08T10:00:00Z', 99, 500, 0, 0, 0, 0, 'h2')");
+    failTemp = false;
+    db.run("UPDATE jobs SET run_at = '2020-01-01T00:00:00Z' WHERE id = ?", job().id);
+    assert.equal(await worker.workOnce({}), true);
+    assert.equal(job().status, 'done');
+
+    const sentNow = sentMail.slice(before);
+    assert.deepEqual(sentNow.map((m) => m.to), ['ok@r.example', 'temp@r.example'], 'ok@ was NOT resent');
+    assert.match(sentNow[1].text, /3 pages checked/, 'retry kept original locked scan-er4-v1 content');
+    assert.equal(db.all('SELECT * FROM report_deliveries WHERE run_id = ?', runId).length, 2);
+  } finally {
+    mailer.send = orig;
+  }
+
+  // Crash window (state = 'sending' before DB confirmation):
+  // 1) Without provider idempotency -> transitions to 'unknown' without blind resend
+  const crashRun1 = 'crash-no-idemp';
+  db.run("INSERT INTO report_deliveries (id, team_id, site_id, scan_id, kind, recipient, status, state, created_at, run_id) VALUES ('d1', ?, 'er4', 'scan-er4-v2', 'manual', 'u1@r.example', 'failed', 'sending', ?, ?)", team.id, new Date().toISOString(), crashRun1);
+  const bCrash1 = sentMail.length;
+  const resCrash1 = await rm.sendLatestReport({ siteId: 'er4', recipients: ['u1@r.example'], locale: 'en', kind: 'manual', runId: crashRun1 });
+  assert.equal(sentMail.length, bCrash1, 'did not blindly resend without provider idempotency');
+  assert.equal(resCrash1.failed, 1);
+  assert.equal(db.get("SELECT state FROM report_deliveries WHERE run_id = ?", crashRun1).state, 'unknown');
+
+  // 2) With provider idempotency (ResendMailer) -> safely replays with same idempotencyKey and settles to 'sent'
+  const crashRun2 = 'crash-with-idemp';
+  db.run("INSERT INTO report_deliveries (id, team_id, site_id, scan_id, kind, recipient, status, state, created_at, run_id) VALUES ('d2', ?, 'er4', 'scan-er4-v2', 'manual', 'u2@r.example', 'failed', 'sending', ?, ?)", team.id, new Date().toISOString(), crashRun2);
+  const bCrash2 = sentMail.length;
+  const origIdemp = (mailer as any).supportsIdempotency;
+  (mailer as any).supportsIdempotency = true;
+  try {
+    const resCrash2 = await rm.sendLatestReport({ siteId: 'er4', recipients: ['u2@r.example'], locale: 'en', kind: 'manual', runId: crashRun2 });
+    assert.equal(resCrash2.sent, 1);
+    assert.equal(sentMail.length, bCrash2 + 1);
+    assert.equal(sentMail.at(-1).idempotencyKey, `report:${crashRun2}:u2@r.example`);
+    assert.equal(db.get("SELECT state FROM report_deliveries WHERE run_id = ?", crashRun2).state, 'sent');
+  } finally {
+    (mailer as any).supportsIdempotency = origIdemp;
+  }
+
+  // Next legitimate manual send for the same site/scan/recipient gets a fresh runId and IS sent
+  const bNext = sentMail.length;
+  await c.post(P + '/send', { recipients: 'ok@r.example' }, P);
+  await drain();
+  assert.equal(sentMail.length, bNext + 1);
+});

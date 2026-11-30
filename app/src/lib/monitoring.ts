@@ -13,7 +13,35 @@ export function parseDsn(dsn: string): Dsn | null {
     return { endpoint: `${u.protocol}//${u.host}${prefix}/api/${projectId}/envelope/`, publicKey: u.username };
   } catch { return null; }
 }
-const scrubUrl = (url?: string) => (url ?? '').replace(/([?&](token|_ptxn|code)=)[^&]+/gi, '$1[redacted]');
+const SENSITIVE_QS = new Set(['token', 't', 'e', 'email', 'code', '_ptxn', 'txn']);
+/** Redact sensitive tokens/emails from URL paths (/invite/<token>), query parameters, and nested next redirects. */
+export function scrubUrl(url?: string): string {
+  if (!url) return '';
+  const redactPath = (s: string) => s.replace(/(\/invite\/)[^/?&#]+/gi, '$1REDACTED');
+  const decodeSafe = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
+  try {
+    const isAbs = /^https?:\/\//i.test(url);
+    const u = new URL(url, 'http://local.invalid');
+    u.pathname = redactPath(u.pathname);
+    for (const key of [...u.searchParams.keys()]) {
+      const k = key.toLowerCase();
+      if (SENSITIVE_QS.has(k)) {
+        u.searchParams.set(key, 'REDACTED');
+      } else if (k === 'next') {
+        let v = u.searchParams.get(key) ?? '';
+        for (let i = 0; i < 2 && /%[0-9a-f]{2}/i.test(v); i++) {
+          const dec = decodeSafe(v);
+          if (dec === v) break;
+          v = dec;
+        }
+        u.searchParams.set(key, v ? scrubUrl(v) : '');
+      }
+    }
+    return isAbs ? u.toString() : `${u.pathname}${u.search}${u.hash}`;
+  } catch {
+    return redactPath(url).replace(/([?&](?:token|t|e|email|code|_ptxn|txn|next)=)[^&#]+/gi, '$1REDACTED');
+  }
+}
 
 export function buildEnvelope(err: unknown, ctx: { method?: string; url?: string; release?: string } = {}) {
   const e = err instanceof Error ? err : new Error(String(err));

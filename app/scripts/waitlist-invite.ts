@@ -2,18 +2,58 @@
 //   npm run waitlist:invite                          dry run: recipients + one full preview per language
 //   npm run waitlist:invite -- --to a@b.c            dry run for one address
 //   npm run waitlist:invite -- --send --to a@b.c     send to one address (test)
-//   npm run waitlist:invite -- --send [--limit 20]   send to everyone not invited yet (or the first N)
+//   npm run waitlist:invite -- --send --all [--limit 20]  send to everyone not invited yet (or the first N)
 // Skips unconfirmed entries, people who already have an account, and anyone already invited (unless --resend).
 // With MAILER=console the mail is only logged, and nobody is marked as invited.
 import { all, run, now } from '../src/db.ts';
 import { mailer, ConsoleMailer } from '../src/lib/mailer.ts';
 import { inviteMail, type InviteRow } from '../src/lib/invite.ts';
 const argv = process.argv.slice(2);
-const opt = (name: string) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
-const known = new Set(['--send', '--resend', '--all-previews']); const withValue = new Set(['--to', '--limit']);
-for (let i = 0; i < argv.length; i++) { if (withValue.has(argv[i])) { i++; continue; } if (!known.has(argv[i])) { console.error(`unknown option ${argv[i]}`); process.exit(1); } }
-const send = argv.includes('--send'); const to = opt('--to')?.toLowerCase(); const limit = opt('--limit') ? Number(opt('--limit')) : Infinity;
-if (!(limit > 0)) { console.error('--limit must be a positive number'); process.exit(1); }
+const flags = new Set(['--send', '--resend', '--all-previews', '--all']);
+const valueOpts = new Set(['--to', '--limit']);
+const opts = new Map<string, string>();
+for (let i = 0; i < argv.length; i++) {
+  const a = argv[i];
+  if (valueOpts.has(a)) {
+    const val = argv[i + 1];
+    if (val === undefined || val === '' || val.startsWith('-')) {
+      console.error(`${a} requires a value`);
+      process.exit(1);
+    }
+    if (opts.has(a)) {
+      console.error(`duplicate option ${a}`);
+      process.exit(1);
+    }
+    opts.set(a, val);
+    i++;
+    continue;
+  }
+  if (!flags.has(a)) {
+    console.error(`unknown option ${a}`);
+    process.exit(1);
+  }
+}
+const send = argv.includes('--send');
+const sendAll = argv.includes('--all');
+const toRaw = opts.get('--to');
+const to = toRaw ? toRaw.trim().toLowerCase() : undefined;
+if (to !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+  console.error('--to must be a valid email address');
+  process.exit(1);
+}
+const limitRaw = opts.get('--limit');
+let limit = Infinity;
+if (limitRaw !== undefined) {
+  if (!/^[1-9]\d*$/.test(limitRaw) || !Number.isSafeInteger(Number(limitRaw))) {
+    console.error('--limit must be a positive integer');
+    process.exit(1);
+  }
+  limit = Number(limitRaw);
+}
+if (send && !to && !sendAll) {
+  console.error('refusing bulk --send without --to <email> or explicit --all');
+  process.exit(1);
+}
 
 const rows = all<InviteRow & { invited_at: string | null }>(`SELECT w.email, w.locale, w.site, w.early_bird, w.invited_at FROM waitlist w
   WHERE w.confirmed_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users u WHERE u.email = w.email) ${argv.includes('--resend') ? '' : 'AND w.invited_at IS NULL'}

@@ -6,7 +6,7 @@ import { csrfField } from '../lib/csrf.ts';
 import { mailer } from '../lib/mailer.ts';
 import { validEmail } from '../lib/waitlist.ts';
 import { rateLimiter } from '../lib/ratelimit.ts';
-import { hashPassword, verifyPassword, createUserWithTeam, startSession, endSession, createLoginToken, consumeLoginToken, currentUser } from '../lib/auth.ts';
+import { hashPassword, verifyPassword, createUserWithTeam, startSession, endSession, createLoginToken, consumeLoginToken, currentUser, setSessionTeam } from '../lib/auth.ts';
 import { planOf, assertCanAddSeat, LimitError, effectivePlanSql } from '../lib/plans.ts';
 import { pg, loc, T } from './guard.ts';
 import { LANG_COOKIE, normLocale, t } from '../i18n.ts';
@@ -41,14 +41,19 @@ const field = (id: string, label: string, type: string, extra: any = '', hint = 
 
 export function authForm(req: FastifyRequest, mode: 'login' | 'signup', error?: string, email = '', ok?: string, site: string | null = null) {
   const signup = mode === 'signup'; const A = T(req).auth;
-  const plan = config.billing.checkoutEnabled ? carriedPlan(req.cookies?.[PLAN_COOKIE] ?? (req.query as any)?.plan) : null; const planName = plan === 'oneoff' ? T(req).bill.oneoffH : plan ? T(req).plans[plan] : '';
+  const rawPlan = carriedPlan(req.cookies?.[PLAN_COOKIE] ?? (req.query as any)?.plan);
+  const plan = config.billing.checkoutEnabled ? rawPlan : null;
+  const closedPlan = !config.billing.checkoutEnabled ? rawPlan : null;
+  const planNameOf = (p: CarriedPlan | null) => p === 'oneoff' ? T(req).bill.oneoffH : p ? T(req).plans[p] : '';
+  const lead = signup ? (config.billing.checkoutEnabled ? A.signupLead : A.signupLeadClosed) : A.loginLead;
   return pg(req, { backToSite: true, title: signup ? A.signupTitle : A.loginTitle, flash: error ? { kind: 'error', msg: error } : ok ? { kind: 'ok', msg: ok } : null, body: html`
   <div class="narrow">
     <div class="card">
       <h1>${signup ? A.signupH : A.loginH}</h1>
-      <p class="muted">${signup ? A.signupLead : A.loginLead}</p>
+      <p class="muted">${lead}</p>
       ${signup && site ? html`<p class="notice small">${A.siteCarry(site)}</p>` : ''}
-      ${signup && plan ? html`<p class="notice small">${A.planCarry(planName)}</p>` : ''}
+      ${signup && plan ? html`<p class="notice small">${A.planCarry(planNameOf(plan))}</p>` : ''}
+      ${signup && closedPlan ? html`<p class="notice small" role="status">${A.planClosed(planNameOf(closedPlan))}</p>` : ''}
       <form method="post" action="/${mode}">${csrfField(req)}
         <div class="field"><label for="email">${A.email}</label><input id="email" name="email" type="email" autocomplete="email" required value="${email}"></div>
         ${field('password', A.password, 'password', html`autocomplete="${signup ? 'new-password' : 'current-password'}" required minlength="10"`, signup ? A.pwHint : '')}
@@ -85,10 +90,13 @@ export async function authRoutes(app: FastifyInstance) {
   app.get('/signup', async (req, reply) => {
     const site = carriedSite((req.query as any).site) ?? carriedSite(req.cookies?.[SITE_COOKIE]);
     if (site) reply.setCookie(SITE_COOKIE, site, { path: '/', httpOnly: true, sameSite: 'lax', maxAge: 86400, secure: config.appUrl.startsWith('https') });
-    const plan = config.billing.checkoutEnabled ? carriedPlan((req.query as any).plan) : null;
+    const rawPlan = carriedPlan((req.query as any).plan);
+    const plan = config.billing.checkoutEnabled ? rawPlan : null;
     if (plan) {
       if (currentUser(req)) return reply.redirect(`/app/billing?plan=${plan}#chosen`); // already signed in: straight to that checkout
       reply.setCookie(PLAN_COOKIE, plan, { path: '/', httpOnly: true, sameSite: 'lax', maxAge: 86400, secure: config.appUrl.startsWith('https') });
+    } else if (!config.billing.checkoutEnabled && rawPlan && currentUser(req)) {
+      return reply.redirect('/app/billing');
     }
     reply.type('text/html'); return authForm(req, 'signup', undefined, '', undefined, site);
   });
@@ -159,6 +167,7 @@ export async function authRoutes(app: FastifyInstance) {
     run('DELETE FROM memberships WHERE user_id = ? AND role = ? AND NOT EXISTS (SELECT 1 FROM sites WHERE team_id = memberships.team_id)', ctx.user.id, 'owner');
     run("INSERT OR IGNORE INTO memberships (team_id, user_id, role, created_at) VALUES (?,?,'member',?)", inv.team_id, ctx.user.id, now());
     run('UPDATE invites SET accepted_at = ? WHERE token = ?', now(), inv.token);
+    setSessionTeam(req, ctx.user.id, inv.team_id);
     return reply.redirect('/app', 303);
   });
 }

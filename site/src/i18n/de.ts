@@ -23,7 +23,7 @@ export const de: Dict = {
     pageTitle: 'Warteliste', back: 'Zurück zur Startseite',
   },
   plans: {
-    recommended: 'Empfohlen', forAgencies: 'Für Agenturen', perMonth: '/Monat', exVat: 'zzgl. MwSt.', join: 'Auf die Warteliste', start: 'Jetzt starten', joinFor: 'für',
+    recommended: 'Empfohlen', forAgencies: 'Für Agenturen', perMonth: '/Monat', exVat: 'zzgl. MwSt.', join: 'Auf die Warteliste', start: 'Jetzt starten', checkoutClosed: 'Bezahlte Tarife sind noch nicht verfügbar', joinFor: 'für',
     oneoffTitle: 'Einmal-Bericht', oneoffText: '1 Website, bis zu 100 Seiten, ein einzelner Scan und ein PDF-Bericht. Ohne Abo.', tabsLabel: 'Tarifart', tabSubs: 'Abonnements', tabOneoff: 'Einmal-Bericht', oneoffPer: 'einmalig', oneoffFeatures: ['1 Website', 'Bis zu 100 Seiten', 'Ein einzelner Scan', 'PDF-Bericht', 'Ohne Abo'], oneoffSr: 'für den Einmal-Bericht',
     items: {
       starter: { name: 'Starter', blurb: 'Für die Website eines kleinen Unternehmens.', features: ['1 Website', 'Bis zu 100 Seiten', 'Wöchentliche Scans', '12 Monate Nachweis-Historie', 'PDF-Berichte', '1 Nutzer'], extra: ['Prüfprotokoll mit Zeitstempeln', 'Entwurf einer Erklärung zur Barrierefreiheit'] },
@@ -113,6 +113,9 @@ export const de: Dict = {
     monitorCta: (host: string) => `${host} wöchentlich überwachen →`,
     monitorCtaStarter: (host: string) => `${host} überwachen — 19 €/Monat`,
     monitorCtaOneoff: 'Einmal-Bericht — 49 €',
+    saveH: 'Diese Website in Ihrem Konto speichern', saveText: 'Erstellen Sie ein Konto, um die Inhaberschaft zu bestätigen und manuelle WCAG-2.2-Prüfungen zu dokumentieren. Bezahlte Tarife für geplante Scans und PDF-Berichte sind noch nicht verfügbar.',
+    saveCta: (host: string) => `${host} zum Konto hinzufügen →`,
+    waitlistH: 'Diese Website im Blick behalten', waitlistText: 'Geplante Scans und ein Nachweisprotokoll sind in Vorbereitung. Tragen Sie sich in die Warteliste ein, um beim Start bezahlter Tarife informiert zu werden.',
     whatH: 'Worum es geht', whoH: 'Wen es betrifft', fixH: 'So beheben Sie es', examplesH: 'Betroffene Elemente', selector: 'Selektor',
     ruleGuide: 'Regel-Erläuterung (Deque, Englisch)', understanding: 'WCAG-Erläuterung (Englisch)', moreElements: (n: number) => `+ ${n} weitere`,
     sampleAfter: 'Beispielbericht (zum Vergleich)',
@@ -122,7 +125,7 @@ export const de: Dict = {
   blog: {
     title: 'Blog', description: 'Praxisnahe Artikel zum European Accessibility Act, zum BFSG und zum Testen digitaler Barrierefreiheit für KMU und Agenturen.',
     eyebrow: 'Blog', h1: 'Notizen zu EAA, BFSG und Barrierefreiheitstests', lead: 'Praxisnahe, verständliche Artikel zu EAA, BFSG und Barrierefreiheitstests.',
-    tags: 'Schlagwörter', minRead: (n: number) => `${n} Min. Lesezeit`, allPosts: '← Alle Beiträge (Englisch)', ctaH: 'Dokumentieren Sie Ihre Arbeit an der Barrierefreiheit', ctaP: 'Geplante Scans und ein Nachweisprotokoll mit Zeitstempeln. Ohne Overlay-Widget.', ctaBtn: 'Auf die Warteliste',
+    tags: 'Schlagwörter', minRead: (n: number) => `${n} Min. Lesezeit`, allPosts: '← Alle Beiträge (Englisch)', ctaH: 'Dokumentieren Sie Ihre Arbeit an der Barrierefreiheit', ctaP: 'Geplante Scans und ein Nachweisprotokoll mit Zeitstempeln. Ohne Overlay-Widget.', ctaPOpenFree: 'Erstellen Sie ein Konto, um Ihre Website zu bestätigen und manuelle Prüfungen zu erfassen – oder prüfen Sie eine einzelne Seite kostenlos. Bezahlte Tarife für geplante Scans sind noch nicht verfügbar.', ctaBtn: 'Auf die Warteliste',
     dateLocale: 'de-DE',
   },
   visuals: {

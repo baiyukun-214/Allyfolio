@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -51,4 +52,62 @@ test('invite script: dry run by default, skips unconfirmed / signed-up / invited
   r = run('--send', '--to', 'en@x.example'); assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout + r.stderr, /\[mail\] to=en@x\.example/); assert.match(r.stdout, /1 sent, 0 failed \(MAILER=console: logged only, nobody marked as invited\)/);
   assert.equal((db.prepare("SELECT invited_at FROM waitlist WHERE email = 'en@x.example'").get() as any).invited_at, null);
+});
+
+test('AF-10: waitlist-invite rejects missing/flag values, invalid limits, and bulk --send without --all with 0 mail calls', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'inv-af10-'));
+  const dbPath = join(dir, 'a.db');
+  const db = new DatabaseSync(dbPath);
+  db.exec(`
+    CREATE TABLE waitlist (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, token TEXT NOT NULL, created_at TEXT NOT NULL, confirmed_at TEXT, early_bird INTEGER NOT NULL DEFAULT 0, source_ip TEXT, locale TEXT, site TEXT, invited_at TEXT);
+    CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, password_hash TEXT, name TEXT, created_at TEXT NOT NULL, email_verified_at TEXT);
+  `);
+  db.prepare("INSERT INTO waitlist (email, token, created_at, confirmed_at, early_bird, locale) VALUES ('u1@x.example', 't1', '2026-01-01', '2026-01-02', 1, 'en'), ('u2@x.example', 't2', '2026-01-01', '2026-01-03', 0, 'en')").run();
+  db.close();
+
+  let mailCalls = 0;
+  const fakeResend = http.createServer((_req, res) => { mailCalls++; res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"id":"em_1"}'); });
+  await new Promise<void>((r) => fakeResend.listen(0, '127.0.0.1', r));
+  const port = (fakeResend.address() as any).port;
+
+  const { spawn } = await import('node:child_process');
+  const runAsync = (...a: string[]) => new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve) => {
+    const p = spawn(process.execPath, ['--import', 'tsx', 'scripts/waitlist-invite.ts', ...a], {
+      env: { ...process.env, DATABASE_PATH: dbPath, MAILER: 'resend', RESEND_API_KEY: 're_test', RESEND_API_URL: `http://127.0.0.1:${port}`, LOG_LEVEL: 'warn' },
+    });
+    let stdout = '', stderr = '';
+    p.stdout.on('data', (d) => (stdout += d));
+    p.stderr.on('data', (d) => (stderr += d));
+    p.on('close', (status) => resolve({ status, stdout, stderr }));
+  });
+
+  try {
+    for (const badArgs of [
+      ['--send', '--to'],
+      ['--to', '--send'],
+      ['--limit'],
+      ['--limit', '--send'],
+      ['--limit', '1.5'],
+      ['--limit', '0'],
+      ['--limit', '-2'],
+      ['--limit', 'NaN'],
+      ['--limit', 'Infinity'],
+      ['--send'],
+      ['--send', '--limit', '1'],
+    ]) {
+      const r = await runAsync(...badArgs);
+      assert.notEqual(r.status, 0, `expected non-zero exit for ${badArgs.join(' ')}`);
+      assert.equal(mailCalls, 0, `0 mail calls for invalid args: ${badArgs.join(' ')}`);
+    }
+
+    // Explicit --send --all --limit 1 sends to 1 recipient and marks invited_at
+    const ok = await runAsync('--send', '--all', '--limit', '1');
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.equal(mailCalls, 1);
+    const d2 = new DatabaseSync(dbPath);
+    assert.equal((d2.prepare("SELECT COUNT(*) AS n FROM waitlist WHERE invited_at IS NOT NULL").get() as any).n, 1);
+    d2.close();
+  } finally {
+    fakeResend.close();
+  }
 });

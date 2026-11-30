@@ -3,7 +3,9 @@
 import { config } from '../../config.ts';
 import { get, all, run, now, tx } from '../../db.ts';
 import { PLANS, planOf, rank, isComped, type PlanId, LimitError } from '../plans.ts';
+import { enqueue } from '../../jobs/queue.ts';
 import type { Locale } from '../../i18n.ts';
+import type { RefundResolution } from './refundCoverage.ts';
 
 export type Purchase = PlanId | 'oneoff';
 export interface ChangePreview { kind: 'upgrade' | 'downgrade' | 'none'; effective: 'immediately' | 'period_end'; chargeCents: number; effectiveAt: string }
@@ -18,6 +20,10 @@ export interface BillingProvider {
   clientConfig(): { script: string; token: string; environment: string } | null;
   /** Optional: read a finished checkout from the provider API (return-URL fallback when no webhook can reach this server, e.g. local sandbox). */
   syncTransaction?(team: any, transactionId: string): Promise<{ state: 'done' | 'pending' | 'foreign'; events: BillingEvent[] }>;
+  /** Optional: inspect current provider status of a subscription (used to reconcile cancel timeouts). */
+  subscriptionStatus?(subscriptionId: string): Promise<string | null>;
+  /** Optional: re-fetch transaction totals and adjustments to settle an inconclusive refund. */
+  reconcileRefund?(input: { adjustmentId: string; transactionId: string; subscriptionId: string | null; customerId: string | null }): Promise<{ resolution: Exclude<RefundResolution, 'ignored'>; subscriptionId: string | null; customerId: string | null }>;
   checkout(team: any, email: string, what: Purchase, opts: { earlyBird: boolean; code?: boolean; locale: Locale }): Promise<CheckoutSpec>;
   /** Upgrades: immediately with a prorated charge. Downgrades: price changes for the next period, no charge or credit. */
   changePrice(team: any, to: PlanId, mode: 'prorated_now' | 'next_period'): Promise<SubscriptionPeriod>;
@@ -35,8 +41,8 @@ export type BillingEvent =
   | { kind: 'subscription_canceled'; subscriptionId: string }
   | { kind: 'oneoff_paid'; teamId: string; customerId: string | null; transactionId?: string }
   | { kind: 'payment_failed'; subscriptionId: string }
-  /** Approved refund or chargeback. full = the whole transaction was refunded. */
-  | { kind: 'refund'; adjustmentId: string; transactionId: string; subscriptionId: string | null; customerId: string | null; full: boolean };
+  /** Approved refund or chargeback. full = the whole transaction was refunded; resolution distinguishes inconclusive evidence. */
+  | { kind: 'refund'; adjustmentId: string; transactionId: string; subscriptionId: string | null; customerId: string | null; full: boolean; resolution?: Exclude<RefundResolution, 'ignored'> };
 
 let _provider: BillingProvider | null | undefined;
 export async function provider(): Promise<BillingProvider | null> {
@@ -100,33 +106,52 @@ export async function applyDueDowngrades(at = now()) {
 
 /**
  * Apply normalised events from one webhook delivery. Idempotent via billing_events.
- * `cancelNow` collects subscriptions that must be cancelled at the provider afterwards (full refunds); see webhook route.
+ * `cancelJobIds` collects persisted `cancel_refunded_sub` job IDs enqueued inside the same transaction for immediate execution.
  */
-export function applyBillingEvents(eventId: string, type: string, events: BillingEvent[], cancelNow: string[] = []) {
+export function applyBillingEvents(eventId: string, type: string, events: BillingEvent[], cancelJobIds: number[] = []) {
   return tx(() => {
     if (get('SELECT 1 FROM billing_events WHERE id = ?', eventId)) return 'duplicate';
     run('INSERT INTO billing_events (id, type, received_at) VALUES (?,?,?)', eventId, type, now());
-    for (const ev of events) applyOne(ev, cancelNow);
+    for (const ev of events) applyOne(ev, cancelJobIds);
     return 'ok';
   });
 }
 /** Once-only marker in billing_events; false if it already existed. */
 const once = (key: string, type: string) => !!run('INSERT OR IGNORE INTO billing_events (id, type, received_at) VALUES (?,?,?)', key, type, now()).changes;
 const refundedSub = (subscriptionId: string) => !!get('SELECT 1 FROM billing_events WHERE id = ?', `refunded_sub:${subscriptionId}`);
-function applyOne(ev: BillingEvent, cancelNow: string[] = []) {
+function applyOne(ev: BillingEvent, cancelJobIds: number[] = []) {
   switch (ev.kind) {
     case 'refund': {
-      // Same adjustment may arrive as created + updated + retries. A later delivery can upgrade a stored
-      // partial to full once cumulative approved refunds cover the transaction (do not apply full twice).
+      // Same adjustment may arrive as created + updated + retries. A later delivery or reconciliation can upgrade
+      // pending/partial to full once cumulative approved refunds cover the transaction (do not apply full twice).
       const refundKey = `refund:${ev.adjustmentId}`;
       const prev = get<{ type: string }>('SELECT type FROM billing_events WHERE id = ?', refundKey);
       if (prev?.type === 'refund_full') return;
-      if (!ev.full) {
+      const resolution = ev.resolution ?? (ev.full ? 'full' : 'partial');
+      if (resolution === 'inconclusive') {
+        if (!prev) once(refundKey, 'refund_pending');
+        const hasQueued = !!get(
+          "SELECT 1 FROM jobs WHERE type = 'reconcile_refund' AND status = 'queued' AND json_extract(payload, '$.transactionId') = ?",
+          ev.transactionId
+        );
+        if (!hasQueued) {
+          enqueue('reconcile_refund', {
+            adjustmentId: ev.adjustmentId,
+            transactionId: ev.transactionId,
+            subscriptionId: ev.subscriptionId,
+            customerId: ev.customerId,
+          });
+        }
+        return;
+      }
+      if (resolution === 'partial') {
         if (!prev) once(refundKey, 'refund_partial');
+        else if (prev.type === 'refund_pending') run("UPDATE billing_events SET type = 'refund_partial' WHERE id = ?", refundKey);
         return; // genuine partial: plan and credits stay as they are
       }
       if (!prev) once(refundKey, 'refund_full');
       else run("UPDATE billing_events SET type = 'refund_full' WHERE id = ?", refundKey);
+      run("UPDATE jobs SET status = 'done' WHERE type = 'reconcile_refund' AND status = 'queued' AND json_extract(payload, '$.transactionId') = ?", ev.transactionId);
       if (ev.subscriptionId) {
         const team = get<any>('SELECT * FROM teams WHERE billing_subscription_id = ?', ev.subscriptionId);
         once(`refunded_sub:${ev.subscriptionId}`, 'refunded_sub'); // late "active" updates for this subscription must not reactivate it
@@ -134,7 +159,10 @@ function applyOne(ev: BillingEvent, cancelNow: string[] = []) {
         run("UPDATE teams SET plan = 'none', pending_plan = NULL, subscription_status = 'canceled', billing_subscription_id = NULL, cancel_at = NULL WHERE id = ?", team.id);
         if (isComped(team)) return; // complimentary plan: effective plan untouched, provider never called
         run('UPDATE sites SET next_scan_at = NULL WHERE team_id = ?', team.id);
-        cancelNow.push(ev.subscriptionId); // stop future renewals of the refunded subscription
+        if (once(`refund_cancel:${ev.subscriptionId}`, 'refund_cancel')) {
+          const jobId = Number(enqueue('cancel_refunded_sub', { subscriptionId: ev.subscriptionId, adjustmentId: ev.adjustmentId, teamId: team.id }));
+          cancelJobIds.push(jobId);
+        }
         return;
       }
       // One-off report: take back the credit once per transaction, and only if this transaction had granted one.
@@ -187,4 +215,65 @@ export async function syncCheckout(team: any, transactionId: string) {
   const r = await prov.syncTransaction(team, transactionId);
   if (r.state === 'done' && r.events.length) tx(() => { for (const ev of r.events) applyOne(ev); });
   return r.state;
+}
+
+/**
+ * Job handler (AF-01): cancel the refunded subscription at the provider.
+ * Uses only payload.subscriptionId (never teams.billing_subscription_id, so a newer subscription is never touched).
+ * If cancel throws (timeout/race), checks provider status and converges when already canceled.
+ */
+export async function runCancelRefundedSubscription(p: { subscriptionId: string; adjustmentId?: string; teamId?: string }, log: any = console) {
+  const prov = await provider();
+  if (!prov?.configured()) throw new BillingNotConfigured('billing provider not configured for refund cancel');
+  try {
+    await prov.cancel({ billing_subscription_id: p.subscriptionId }, 'immediately');
+  } catch (err: any) {
+    if (prov.subscriptionStatus) {
+      try {
+        const st = await prov.subscriptionStatus(p.subscriptionId);
+        if (st === 'canceled') {
+          log.info?.({ subscriptionId: p.subscriptionId }, 'refunded subscription already canceled at provider');
+          return;
+        }
+      } catch { /* status check failed too; surface original cancel error */ }
+    }
+    throw err;
+  }
+}
+
+/**
+ * Job handler (AF-02): re-query transaction total and complete refund adjustment list when webhook evidence was inconclusive.
+ * Throws while still inconclusive so the worker retries with backoff; applies partial or full once proven.
+ */
+export async function runReconcileRefund(
+  p: { adjustmentId: string; transactionId: string; subscriptionId: string | null; customerId: string | null },
+  log: any = console
+) {
+  const refundKey = `refund:${p.adjustmentId}`;
+  const prev = get<{ type: string }>('SELECT type FROM billing_events WHERE id = ?', refundKey);
+  if (prev?.type === 'refund_full') return;
+  if ((p.subscriptionId && refundedSub(p.subscriptionId)) || get('SELECT 1 FROM billing_events WHERE id = ?', `refunded_txn:${p.transactionId}`)) {
+    run('INSERT OR REPLACE INTO billing_events (id, type, received_at) VALUES (?,?,?)', refundKey, 'refund_full', now());
+    return;
+  }
+  const prov = await provider();
+  if (!prov?.configured() || !prov.reconcileRefund) throw new BillingNotConfigured('billing provider not configured for refund reconciliation');
+  const res = await prov.reconcileRefund(p);
+  if (res.resolution === 'inconclusive') throw new Error(`refund coverage inconclusive for ${p.transactionId}`);
+  const cancelJobIds: number[] = [];
+  tx(() => {
+    applyOne({
+      kind: 'refund',
+      adjustmentId: p.adjustmentId,
+      transactionId: p.transactionId,
+      subscriptionId: res.subscriptionId ?? p.subscriptionId,
+      customerId: res.customerId ?? p.customerId,
+      full: res.resolution === 'full',
+      resolution: res.resolution,
+    }, cancelJobIds);
+  });
+  if (cancelJobIds.length) {
+    const { runJobNow } = await import('../../jobs/worker.ts');
+    for (const jobId of cancelJobIds) await runJobNow(jobId, log);
+  }
 }

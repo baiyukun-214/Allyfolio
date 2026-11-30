@@ -119,6 +119,11 @@ Offsite: put `rclone.conf` (e.g. Hetzner Storage Box) in `deploy/rclone/` and se
 Restore: `docker compose stop app`, `gunzip -c backups/allyfolio-<stamp>.db.gz > /tmp/allyfolio.db`,
 `docker compose cp /tmp/allyfolio.db app:/data/allyfolio.db` (remove `/data/allyfolio.db-wal`/`-shm`), `docker compose start app`.
 
+## 9. Logs (14-day retention)
+
+- Caddy JSON access logs (`/data/logs/access.log` inside the `caddydata` volume) are rotated daily via `copytruncate` and pruned after 13 days (312 h) by `/deploy/prune-logs.sh` in the `backup` service cron, ensuring total retention stays within 14 days (336 h) even under low traffic without restarting Caddy.
+- Container stdout/stderr logs use Docker `json-file` with `max-size: 10m` and `max-file: 3` per service. If host-level time-based rotation is needed for container stdout logs at very low volume, configure the host's logrotate/journald retention accordingly.
+
 ## 9. Updates
 
 ```sh

@@ -1,5 +1,5 @@
 ---
-import { API_BASE, APP_LIVE, appLink } from '../lib/api';
+import { API_BASE, APP_LIVE, CHECKOUT_LIVE, appLink } from '../lib/api';
 import { i18n } from '../i18n';
 import Spot from './Spot.astro';
 const { t, l, lang } = i18n(Astro.url.pathname);
@@ -13,7 +13,7 @@ const w = t.waitlist;
       <div class="max-w-lg">
         <div class="mb-4 hidden md:block w-40 rounded-2xl bg-white/95 p-2"><Spot kind="report" class="w-full" /></div>
         <h2 id="launch-cta-heading" class="text-3xl font-bold tracking-tight">{t.blog.ctaH}</h2>
-        <p class="mt-3 text-brand-100">{t.blog.ctaP}</p>
+        <p class="mt-3 text-brand-100">{CHECKOUT_LIVE ? t.blog.ctaP : t.blog.ctaPOpenFree}</p>
       </div>
       <div class="mt-8 md:mt-0 flex flex-col sm:flex-row gap-3 shrink-0">
         <a href={appLink('/signup', lang)} class="btn bg-white text-brand-700 hover:bg-brand-50 focus-visible:outline-white px-6">{t.home.ctaPrimary}</a>
