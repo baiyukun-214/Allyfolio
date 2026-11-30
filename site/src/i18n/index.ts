@@ -8,8 +8,11 @@ export const PUBLIC_LOCALES: Locale[] = ['en', 'de'];
 const dicts: Record<Locale, Dict> = { en, 'zh-CN': zh, de };
 export const prefix = (l: Locale) => (l === 'zh-CN' ? '/zh' : l === 'de' ? '/de' : '');
 /** Locale-independent paths that have a German page under /de. Everything else links to the English page. */
-export const DE_PATHS = new Set(['/', '/pricing', '/free-scan', '/terms', '/privacy', '/refund', '/imprint', '/bot', '/features', '/blog', '/blog/what-the-eaa-means-for-smes', '/fuer-agenturen']);
-export const hasDe = (base: string) => DE_PATHS.has(base);
+export const DE_PATHS = new Set(['/', '/pricing', '/free-scan', '/terms', '/privacy', '/refund', '/imprint', '/bot', '/features', '/blog', '/blog/what-the-eaa-means-for-smes', '/fuer-agenturen', '/dpa', '/avv', '/bfsg']);
+/** English slug → German slug when they differ (DPA ↔ AVV). */
+export const DE_SLUG: Record<string, string> = { '/dpa': '/avv' };
+export const EN_SLUG: Record<string, string> = Object.fromEntries(Object.entries(DE_SLUG).map(([en, de]) => [de, en]));
+export const hasDe = (base: string) => DE_PATHS.has(base) || base in DE_SLUG || base in EN_SLUG;
 /** Strip a locale prefix and .html suffix → the locale-independent page path ("/" for home). */
 export function basePath(pathname: string): string {
   let p = pathname.replace(/\.html$/, '').replace(/\/index$/, '');
@@ -21,10 +24,18 @@ export const localeFromPath = (pathname: string): Locale =>
 export function localize(path: string, l: Locale): string {
   if (/^(https?:|mailto:)/.test(path)) return path;
   const [p, hash] = path.split('#');
-  const page = p || '/';
-  // German exists only for a few pages; other links from German pages go to the English page.
-  const loc = l === 'de' && !hasDe(page) ? 'en' : l;
-  const pre = prefix(loc);
+  let page = p || '/';
+  // German exists only for listed pages; other links from German pages go to the English page.
+  // /dpa (EN) and /avv (DE) are paired even though the slugs differ.
+  if (l === 'de') {
+    if (!hasDe(page)) {
+      return hash !== undefined ? `${page}#${hash}` : page;
+    }
+    page = DE_SLUG[page] ?? page;
+  } else if (l === 'en') {
+    page = EN_SLUG[page] ?? page;
+  }
+  const pre = prefix(l);
   const out = pre ? (page === '/' ? pre : `${pre}${page}`) : page;
   return hash !== undefined ? `${out}#${hash}` : out;
 }

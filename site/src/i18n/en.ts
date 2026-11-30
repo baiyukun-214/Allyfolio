@@ -138,6 +138,8 @@ export const en = {
     ],
     honestH: 'What automated checks can and cannot do',
     honest: 'Automated testing finds roughly 57% of accessibility issues (Deque study). Manual review by people is still needed. Reports include a traceable, hash-chained scan history. Allyfolio is a testing and documentation tool, not legal advice, and does not provide an overlay widget.',
+    avvNote: 'For the processing of personal data under Article 28 GDPR, see our',
+    avvLink: 'Data Processing Agreement (DPA)',
   },
   blog: {
     title: 'Blog', description: 'Practical articles on the European Accessibility Act, BFSG and web accessibility testing for SMEs and agencies.',

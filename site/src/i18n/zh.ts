@@ -163,6 +163,8 @@ export const zh: Dict = {
     ],
     honestH: '自动化检测能做什么，不能做什么',
     honest: '自动化测试大约能发现 57% 的无障碍问题（Deque 研究）。仍需要人工审查。报告包含可追溯的哈希链扫描历史。Allyfolio 是测试与记录工具，不构成法律建议，也不提供覆盖层插件。',
+    avvNote: '根据《通用数据保护条例》第 28 条处理个人数据时，请参阅我们的',
+    avvLink: '数据处理协议（DPA）',
   },
   featuresPage: {
     title: '功能', description: 'Allyfolio 功能：基于 axe-core 的定期无障碍扫描、带时间戳的审计记录、所有方案均含 PDF 证据报告、无障碍声明草稿，以及面向代理商的白标报告。不使用覆盖层插件。',

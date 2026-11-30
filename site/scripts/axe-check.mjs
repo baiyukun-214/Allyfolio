@@ -8,7 +8,7 @@ const en = ['/', '/pricing', '/free-scan', '/blog', '/blog/what-the-eaa-means-fo
   '/features', '/resources', '/eaa', '/bfsg', '/microenterprise-exemption', '/who-is-affected', '/en-301-549-wcag',
   '/blog/why-accessibility-overlays-dont-work', '/blog/what-automated-accessibility-testing-cant-catch'];
 const zh = en.filter((p) => p !== '/bot').map((p) => (p === '/' ? '/zh' : '/zh' + p));
-const de = ['/de', '/de/pricing', '/de/free-scan', '/de/blog', '/de/blog/what-the-eaa-means-for-smes', '/de/features', '/de/fuer-agenturen', '/de/terms', '/de/privacy', '/de/refund', '/de/imprint', '/de/bot'];
+const de = ['/de', '/de/pricing', '/de/free-scan', '/de/blog', '/de/blog/what-the-eaa-means-for-smes', '/de/features', '/de/fuer-agenturen', '/de/terms', '/de/privacy', '/de/refund', '/de/imprint', '/de/bot', '/de/avv', '/de/bfsg'];
 const home = new Set(['/', '/zh', '/de']);
 const pages = process.env.PAGES ? process.env.PAGES.split(',') : [...en, ...de, ...zh];
 const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];

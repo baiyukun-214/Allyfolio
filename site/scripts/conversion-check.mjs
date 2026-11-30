@@ -45,7 +45,7 @@ must(html('de/blog.html'), /lang="de"/, 'de blog lang');
 // Sitemap: new DE paths in, /zh out
 const smFiles = readdirSync(root).filter((f) => f.startsWith('sitemap') && f.endsWith('.xml'));
 const sitemap = smFiles.map((f) => readFileSync(resolve(root, f), 'utf8')).join('\n');
-for (const path of ['/de/fuer-agenturen', '/de/features', '/de/blog', '/samples/allyfolio-beispielbericht-de.pdf']) {
+for (const path of ['/de/fuer-agenturen', '/de/features', '/de/blog', '/de/avv', '/de/bfsg', '/dpa', '/bfsg', '/samples/allyfolio-beispielbericht-de.pdf']) {
   // PDFs may or may not be in sitemap (static public files sometimes omitted). Pages must be listed.
   if (path.startsWith('/samples')) continue;
   if (!sitemap.includes(`https://allyfolio.com${path}`)) fail(`sitemap missing ${path}`);
@@ -86,12 +86,76 @@ must(deScan, /plan=starter/, 'de freescan starter plan');
 must(deScan, /plan=oneoff/, 'de freescan one-off plan');
 must(deScan, /19\s*€\/Monat|€19\/Monat|19 €\/Monat/, 'de freescan starter price');
 
+// P1: German AVV + BFSG landing
+const BANNED = /compliant|certified|guarantee|konform|zertifiziert|garantiert|rechtssicher|tamper-proof|manipulationssicher|coming soon|demnächst|bald verfügbar|free trial|kostenlos testen|kostenlose Testphase/i;
+const avv = html('de/avv.html');
+must(avv, /lang="de"/, 'avv lang');
+must(avv, /<link rel="canonical" href="https:\/\/allyfolio\.com\/de\/avv"/, 'avv canonical');
+must(avv, /<link rel="alternate" hreflang="en" href="https:\/\/allyfolio\.com\/dpa"/, 'avv hreflang en');
+must(avv, /<link rel="alternate" hreflang="de" href="https:\/\/allyfolio\.com\/de\/avv"/, 'avv hreflang de');
+must(avv, /Auftragsverarbeitungsvertrag/, 'avv title');
+must(avv, /Art\.\s*28 DSGVO/, 'avv art 28');
+must(avv, /öffentlich erreichbare Webseiten|öffentlich zugänglichen Seiten/, 'avv public pages only');
+must(avv, /Hetzner/, 'avv Hetzner');
+must(avv, /Cloudflare/, 'avv Cloudflare');
+must(avv, /Paddle\.com Market Ltd/, 'avv Paddle MoR');
+must(avv, /Merchant of Record/, 'avv MoR wording');
+must(avv, /hello@allyfolio\.com/, 'avv signed-copy email');
+must(avv, /Resend/, 'avv sub-processor Resend');
+if (/ISO\s*27001|SOC\s*2/i.test(avv)) fail('avv must not invent ISO 27001 / SOC 2');
+if (BANNED.test(avv)) fail('avv: forbidden wording');
+
+const enDpa = html('dpa.html');
+must(enDpa, /<link rel="alternate" hreflang="de" href="https:\/\/allyfolio\.com\/de\/avv"/, 'en dpa hreflang de');
+must(enDpa, /<link rel="canonical" href="https:\/\/allyfolio\.com\/dpa"/, 'en dpa canonical');
+
+const dePriv = html('de/privacy.html');
+must(dePriv, /href="\/de\/avv"/, 'de privacy links to /de/avv');
+if (/href="\/dpa"/.test(dePriv) && !/href="\/de\/avv"/.test(dePriv)) fail('de privacy still points only at English /dpa');
+
+must(agency, /href="\/de\/avv"/, 'agency landing links to /de/avv');
+
+const deFooterNeedles = [html('de.html'), html('de/privacy.html'), agency];
+for (const body of deFooterNeedles) {
+  if (!/href="\/de\/avv"/.test(body)) fail('German footer missing /de/avv link');
+  if (/Auftragsverarbeitungsvertrag \(Englisch\)/.test(body)) fail('German footer still labels AVV as English-only');
+}
+
+const bfsg = html('de/bfsg.html');
+must(bfsg, /lang="de"/, 'bfsg lang');
+must(bfsg, /<link rel="canonical" href="https:\/\/allyfolio\.com\/de\/bfsg"/, 'bfsg canonical');
+must(bfsg, /<link rel="alternate" hreflang="en" href="https:\/\/allyfolio\.com\/bfsg"/, 'bfsg hreflang en');
+must(bfsg, /<link rel="alternate" hreflang="de" href="https:\/\/allyfolio\.com\/de\/bfsg"/, 'bfsg hreflang de');
+must(bfsg, /application\/ld\+json/, 'bfsg FAQ JSON-LD');
+must(bfsg, /"@type":"FAQPage"|'@type': 'FAQPage'/, 'bfsg FAQPage type');
+must(bfsg, /Barrierefreiheitsstärkungsgesetz/, 'bfsg law name');
+must(bfsg, /WCAG 2\.1 AA/, 'bfsg WCAG 2.1 AA');
+must(bfsg, /EN 301 549/, 'bfsg EN 301 549');
+must(bfsg, /57/, 'bfsg 57% caveat');
+must(bfsg, /Overlay/, 'bfsg overlay section');
+must(bfsg, /\/de\/free-scan/, 'bfsg free-scan CTA');
+must(bfsg, /\/de\/fuer-agenturen/, 'bfsg agencies CTA');
+must(bfsg, /\/samples\/allyfolio-beispielbericht-de\.pdf/, 'bfsg std sample');
+must(bfsg, /\/samples\/allyfolio-whitelabel-beispielbericht-de\.pdf/, 'bfsg wl sample');
+must(bfsg, /Agency-Tarif/, 'bfsg agency tariff label');
+must(bfsg, /99\s*€|99&nbsp;€|€99/, 'bfsg agency price');
+must(bfsg, /zzgl\.\s*MwSt/, 'bfsg VAT');
+if (BANNED.test(bfsg)) fail('bfsg: forbidden wording');
+
+const enBfsg = html('bfsg.html');
+must(enBfsg, /<link rel="alternate" hreflang="de" href="https:\/\/allyfolio\.com\/de\/bfsg"/, 'en bfsg hreflang de');
+
+// sitemap alternates for DPA ↔ AVV
+if (!/https:\/\/allyfolio\.com\/de\/avv/.test(sitemap) || !/https:\/\/allyfolio\.com\/dpa/.test(sitemap)) {
+  fail('sitemap missing DPA/AVV urls (should already be checked above)');
+}
+
+
 // Privacy: no "tell you about the launch and early-bird"
 const enPriv = html('privacy.html');
-const dePriv = html('de/privacy.html');
 if (/tell you about the launch and early-bird/i.test(enPriv)) fail('en privacy still describes launch waitlist collection');
 if (/über den Start und Frühbucherpreise zu informieren/.test(dePriv)) fail('de privacy still describes launch waitlist collection');
 must(enPriv, /historical record|no longer collect new waitlist/i, 'en privacy historical waitlist');
 must(dePriv, /historischen Eintrags|keine neuen Wartelisten/i, 'de privacy historical waitlist');
 
-console.log('conversion-check: agency landing, PDFs, plans, FreeScan CTAs, DE nav, privacy, sitemap OK');
+console.log('conversion-check: agency landing, PDFs, plans, FreeScan CTAs, DE nav, privacy, sitemap, AVV, BFSG OK');
