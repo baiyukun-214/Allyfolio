@@ -31,7 +31,7 @@ p { margin: 0 0 12px; }
 .btn-primary { background: var(--navy); color: #fff; } .btn-primary:hover { background: var(--navy-900); }
 .btn-secondary { background:#fff; color: var(--navy); border-color: var(--tint-200); } .btn-secondary:hover { background: var(--tint); border-color: var(--navy); }
 .btn-danger { background:#fff; color: var(--red); border-color: #fecaca; }
-.btn[disabled] { opacity: .6; cursor: not-allowed; }
+.btn[disabled], .btn[aria-busy="true"] { opacity: .6; cursor: not-allowed; }
 label { display:block; font-weight: 500; margin-bottom: 4px; }
 .hint { color: var(--muted); font-size: 14px; margin: 0 0 6px; }
 input[type=text], input[type=email], input[type=password], input[type=url], select, textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #94a3b8; border-radius: 10px; font: inherit; background: #fff; color: var(--ink); }
@@ -157,4 +157,22 @@ td code { word-break: break-all; }
 @media (max-width: 520px) {
   .landing-hero { padding: 32px 16px 24px; }
   .landing-plan { flex-direction: column; gap: 4px; }
+}
+
+/* Confirmation dialog (billing cancel, reusable) */
+.af-dialog { border: none; padding: 0; background: transparent; max-width: calc(100vw - 32px); color: var(--ink); }
+.af-dialog::backdrop { background: rgb(15 23 42 / .5); }
+.af-dialog-panel { width: min(28rem, calc(100vw - 32px)); background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 24px; box-shadow: 0 16px 40px rgb(15 23 42 / .18); }
+.af-dialog-panel h2 { margin: 0 0 12px; color: var(--navy-900); font-size: 1.25rem; letter-spacing: -0.02em; }
+.af-dialog-panel p { margin: 0 0 20px; color: var(--muted); }
+.af-dialog-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; }
+.af-dialog-actions .btn { margin: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .af-dialog[open] { animation: af-dialog-in .16s ease-out; }
+  .af-dialog[open]::backdrop { animation: af-dialog-backdrop .16s ease-out; }
+}
+@keyframes af-dialog-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes af-dialog-backdrop { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .af-dialog[open], .af-dialog[open]::backdrop { animation: none; }
 }

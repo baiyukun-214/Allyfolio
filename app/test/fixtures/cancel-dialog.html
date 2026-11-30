@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Billing | Allyfolio</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <p class="small muted">Your plan stays active until the end of the current billing period.</p>
+    <div class="row">
+      <a class="btn btn-danger" href="/app/billing/cancel" id="cancel-sub-open" data-open-dialog="cancel-sub-dialog" aria-haspopup="dialog" aria-controls="cancel-sub-dialog">Cancel subscription</a>
+      <dialog id="cancel-sub-dialog" class="af-dialog" role="dialog" aria-modal="true" aria-labelledby="cancel-sub-title" aria-describedby="cancel-sub-desc">
+        <form method="post" action="/cancel" class="af-dialog-panel" data-dialog-form>
+          <input type="hidden" name="_csrf" value="test">
+          <h2 id="cancel-sub-title">Cancel this subscription?</h2>
+          <p id="cancel-sub-desc">The cancellation takes effect on <time datetime="2026-12-23T13:50:07.000Z">23 Dec 2026</time>. You can keep using your plan until then, and you will not be charged again.</p>
+          <div class="af-dialog-actions">
+            <button type="button" class="btn btn-secondary" data-dialog-close>Keep subscription</button>
+            <button type="submit" class="btn btn-danger" data-dialog-submit data-busy-label="Cancelling…">Yes, cancel subscription</button>
+          </div>
+        </form>
+      </dialog>
+    </div>
+  </main>
+</body>
+</html>
