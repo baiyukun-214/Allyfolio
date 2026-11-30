@@ -129,13 +129,10 @@ Set `SENTRY_DSN` to a Sentry or self-hosted GlitchTip DSN. Unhandled 5xx errors 
 
 ## Languages (customer: de + en; zh-CN internal only)
 
-Customer languages are German and English; Simplified Chinese is for internal use only. Current state of the app:
-- **Reports and report emails:** `REPORT_LOCALES` = de, en, zh-CN (German is report-only).
-- **Dashboard UI:** `LOCALES` = en, zh-CN. There is no German UI yet, and the header switcher (`langSwitch` in `src/views/layout.ts`) still toggles EN ↔ 中文. Hiding zh-CN from customers in the app, and adding a German UI, are open items.
-
+Customer languages are German and English; Simplified Chinese is for internal use only (`?lang=zh`, `noindex`, never in the public switcher).
 
 All UI, emails, HTML/PDF reports and the statement draft come from `src/i18n.ts` (`t(locale)`).
-Locale priority: the user's setting (`/app/settings`, stored in `users.locale`) > `?lang=` (persisted to the `af_lang` cookie) > cookie > `Accept-Language` > English.
-The header switcher links to `/lang?to=…&next=…`, which sets the cookie (and the user's setting when logged in).
-`POST /api/scan` and `POST /api/waitlist` accept `lang`; scan results carry a localised `label` per impact group and Chinese rule help from axe-core's own `zh_CN` locale (English fallback for unmapped rules).
+Locale priority: `?lang=` (persisted to the `af_lang` cookie and, when logged in, to the user setting) > the user's setting (`/app/settings`) > cookie > marketing-site `Referer` for `/de` or `/de/…` (persisted when no preference is stored) > `Accept-Language` (public languages only) > English.
+The header switcher links to `/lang?to=…&next=…`, which sets the cookie (and the user's setting when logged in) and lists only English and German for customers.
+`POST /api/scan` and `POST /api/waitlist` accept `lang`; scan results carry a localised `label` per impact group and rule help from axe-core's `de` / `zh_CN` locales (English fallback for unmapped rules).
 PDF reports need a CJK font on the server; the Docker image installs `fonts-noto-cjk`.

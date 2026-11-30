@@ -17,16 +17,14 @@ test('invite mail: EN / DE / ZH, signup link with the waitlist site, early-bird 
   assert.match(en.text, /sign up with the same email \(a@x\.example\) to keep your 30% early-bird discount/i);
   assert.match(en.text, /enter the code EARLYBIRD30/);
   const de = inviteMail({ email: 'b@x.example', locale: 'de', site: null, early_bird: 1 });
-  assert.equal(de.lang, 'de'); assert.match(de.subject, /Einladung/); assert.match(de.text, /\/signup\?lang=en\n/, 'German readers: English app, no site param');
+  assert.equal(de.lang, 'de'); assert.match(de.subject, /Einladung/); assert.match(de.text, /\/signup\?lang=de\n/, 'German readers get the German app, no site param');
   assert.match(de.text, /derselben E-Mail-Adresse \(b@x\.example\).*30 % Frühbucher-Rabatt/); assert.match(de.text, /Code EARLYBIRD30/);
   const zh = inviteMail({ email: 'c@x.example', locale: 'zh-CN', site: 'https://zh.example/path', early_bird: 0 });
   assert.equal(zh.lang, 'zh-CN'); assert.match(zh.text, /\/signup\?lang=zh-CN&site=https%3A%2F%2Fzh\.example\n/);
   assert.doesNotMatch(zh.text, /早鸟|EARLYBIRD30/, 'no early-bird text for members after the first 100');
   for (const m of [en, de, zh]) { assert.doesNotMatch(m.subject + m.text, BANNED); assert.match(m.text, /€19|19 €/); }
-  // Chinese is internal-only: customer-facing invites state English now, German interface in development, and never promise a date.
-  assert.match(en.text, /app interface is currently in English; a German interface is in development/);
-  assert.match(de.text, /Oberfläche der App ist derzeit auf Englisch; eine deutsche Oberfläche ist in Entwicklung/);
-  for (const m of [en, de]) assert.doesNotMatch(m.text, /Chines|chinesisch|中文|demn(ä|a)chst|bald verfügbar/i);
+  // Customer-facing invites never mention Chinese or a coming-soon German UI.
+  for (const m of [en, de]) assert.doesNotMatch(m.text, /Chines|chinesisch|中文|demn(ä|a)chst|bald verfügbar|in Entwicklung|in development/i);
 });
 
 test('invite script: dry run by default, skips unconfirmed / signed-up / invited, console send marks nobody', () => {

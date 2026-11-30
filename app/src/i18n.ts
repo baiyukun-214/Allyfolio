@@ -1,20 +1,24 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-export type Locale = 'en' | 'zh-CN';
-/** Languages for PDF reports and report emails. German is report-only for now. Chinese (zh-CN) is internal-only: never offered to customers, reachable via ?lang=zh / the af_lang cookie. */
-export type ReportLocale = Locale | 'de';
+import { config } from './config.ts';
+import { deUi } from './i18n-de-ui.ts';
+export type Locale = 'en' | 'de' | 'zh-CN';
+/** Report / email languages are the same set as the UI. Chinese (zh-CN) is internal-only: never offered to customers, reachable via ?lang=zh / the af_lang cookie. */
+export type ReportLocale = Locale;
 export const REPORT_LOCALES: ReportLocale[] = ['en', 'de', 'zh-CN'];
-export const normReportLocale = (v: unknown): ReportLocale | null => String(v ?? '').toLowerCase().startsWith('de') ? 'de' : normLocale(v);
-export const LOCALES: Locale[] = ['en', 'zh-CN'];
-/** App UI languages offered to customers (header switcher, settings, Accept-Language). Add 'de' here once the German app UI exists. */
-export const PUBLIC_LOCALES: Locale[] = ['en'];
+export const normReportLocale = (v: unknown): ReportLocale | null => normLocale(v);
+export const LOCALES: Locale[] = ['en', 'de', 'zh-CN'];
+/** App UI languages offered to customers (header switcher, settings, Accept-Language). Chinese is never listed here. */
+export const PUBLIC_LOCALES: Locale[] = ['en', 'de'];
 /** Report / report-email languages offered to customers. */
 export const PUBLIC_REPORT_LOCALES: ReportLocale[] = ['en', 'de'];
 /** Options for a customer-visible picker: the public ones, plus the current value if it is internal (so internal users keep seeing what they use). */
 export const pickerLocales = <L extends string>(pub: L[], current: L): L[] => (pub.includes(current) ? pub : [...pub, current]);
 export const LANG_COOKIE = 'af_lang';
+const cookieOpts = { path: '/', sameSite: 'lax' as const, maxAge: 365 * 86400 };
 export const normLocale = (v: unknown): Locale | null => {
   const s = String(v ?? '').toLowerCase();
   if (s.startsWith('zh')) return 'zh-CN';
+  if (s.startsWith('de')) return 'de';
   if (s.startsWith('en')) return 'en';
   return null;
 };
@@ -24,11 +28,28 @@ export function fromAcceptLanguage(h: string | undefined): Locale | null {
   for (const i of items) { const l = normLocale(i.tag); if (l && PUBLIC_LOCALES.includes(l)) return l; } // a Chinese browser gets English: zh is internal-only
   return null;
 }
-/** Request locale without user setting: ?lang (persisted to cookie) > cookie > Accept-Language > en. */
+/** If the visitor arrived from the marketing site's German pages and has no saved preference, treat them as German. Never auto-select Chinese from /zh. */
+export function marketingRefererLocale(referer: string | undefined, siteUrl: string): Locale | null {
+  if (!referer || !siteUrl) return null;
+  try {
+    const ref = new URL(referer);
+    const site = new URL(siteUrl);
+    const host = (h: string) => h.replace(/^www\./i, '').toLowerCase();
+    if (host(ref.hostname) !== host(site.hostname)) return null;
+    const path = ref.pathname || '/';
+    if (path === '/de' || path.startsWith('/de/')) return 'de';
+    return null;
+  } catch { return null; }
+}
+/** Request locale without user setting: ?lang (persisted) > cookie > marketing-site Referer (persisted) > Accept-Language > en. */
 export function requestLocale(req: FastifyRequest, reply?: FastifyReply): Locale {
   const q = normLocale((req.query as any)?.lang);
-  if (q) { reply?.setCookie(LANG_COOKIE, q, { path: '/', sameSite: 'lax', maxAge: 365 * 86400 }); return q; }
-  return normLocale(req.cookies?.[LANG_COOKIE]) ?? fromAcceptLanguage(req.headers['accept-language']) ?? 'en';
+  if (q) { reply?.setCookie(LANG_COOKIE, q, cookieOpts); return q; }
+  const cookie = normLocale(req.cookies?.[LANG_COOKIE]);
+  if (cookie) return cookie;
+  const fromRef = marketingRefererLocale(typeof req.headers.referer === 'string' ? req.headers.referer : undefined, config.siteUrl);
+  if (fromRef) { reply?.setCookie(LANG_COOKIE, fromRef, cookieOpts); return fromRef; }
+  return fromAcceptLanguage(req.headers['accept-language']) ?? 'en';
 }
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
@@ -599,7 +620,7 @@ const zh: Dict = {
   },
 };
 const dicts: Record<ReportLocale, Dict> = { en, 'zh-CN': zh, de: deReport() };
-/** UI dictionary; 'de' (reports only) is accepted here too. */
+/** UI dictionary for en, de and internal zh-CN. */
 export const t = (l: ReportLocale | string | null | undefined): Dict => dicts[(normReportLocale(l) ?? 'en') as ReportLocale];
 /** Translate an English message produced by lower layers (SSRF guard, scanner) into the target locale. */
 export function trError(l: Locale, msg: string): string {
@@ -629,128 +650,6 @@ function merge<T>(base: T, o: Over<T>): T {
   for (const [k, v] of Object.entries(o as any)) out[k] = v && typeof v === 'object' && !Array.isArray(v) && typeof (base as any)[k] === 'object' ? merge((base as any)[k], v as any) : v;
   return out;
 }
-/** German texts for PDF reports and report emails (the app UI itself is English or Chinese). Keys not listed fall back to English. */
 function deReport(): Dict {
-  const pl = plural;
-  return merge<Dict>(en, {
-    langName: 'Deutsch', htmlLang: 'de', dateLocale: 'de-DE',
-    // German site's waitlist: confirmation email in German (the confirm page itself is English).
-    waitlist: {
-      mailSubject: 'Bestätigen Sie Ihren Platz auf der Allyfolio-Warteliste',
-      mailBody: (link) => `Guten Tag,\n\nbitte bestätigen Sie Ihre E-Mail-Adresse, um der Allyfolio-Warteliste beizutreten:\n${link}\n\nDie ersten 100 bestätigten Mitglieder der Warteliste erhalten 30 % Rabatt auf ihr erstes Jahr.\nWenn Sie sich nicht angemeldet haben, ignorieren Sie diese E-Mail – wir kontaktieren Sie nicht erneut.\n\nAllyfolio`,
-    },
-    layout: { skip: 'Zum Hauptinhalt springen', main: 'Hauptnavigation', website: 'Website', terms: 'AGB', privacy: 'Datenschutz', refund: 'Widerrufsbelehrung', imprint: 'Impressum', legal: 'Rechtliches', site: 'Allyfolio-Website', backToSite: '← Zurück zur Website', homeAria: 'Startseite der Allyfolio-Website', login: 'Anmelden', footer: 'Allyfolio ist ein Werkzeug zum Testen und Dokumentieren, keine Rechtsberatung. Automatisierte Prüfungen finden nur einen Teil aller Barrieren.' },
-
-    dash: {
-      noPlanClosedH: 'Dieses Konto hat keinen Prüftarif',
-      noPlanClosed: 'Sie können eine Website hinzufügen und die Inhaberschaft bestätigen. Dieses Konto umfasst keine geplanten Prüfungen und keine PDF-Berichte. Eine einzelne Seite können Sie auf der Allyfolio-Website kostenlos prüfen.',
-      noPlanClosedLink: 'Eine Seite kostenlos prüfen',
-      noPlanH: 'Noch kein Tarif.',
-      noPlan: 'Fügen Sie eine Website hinzu und bestätigen Sie die Inhaberschaft, dann',
-      noPlanLink: 'wählen Sie einen Tarif',
-      noPlanEnd: ', um geplante Prüfungen zu starten, oder kaufen Sie einen Einmal-Bericht. Die Bestätigung allein startet keine Prüfungen.',
-      emptySitesH: 'Erste Website hinzufügen',
-      emptySitesText: 'Fügen Sie eine Website hinzu und bestätigen Sie, dass Sie Inhaber sind. Mit einem aktiven Tarif prüft Allyfolio sie anschließend nach Ihrem Zeitplan und führt das Nachweisprotokoll.',
-      emptySitesNoPlan: 'Fügen Sie eine Website hinzu und bestätigen Sie die Inhaberschaft. Anschließend wählen Sie einen Tarif, um geplante Prüfungen zu starten — oder kaufen Sie einen Einmal-Bericht. Die Bestätigung allein startet keine Prüfungen.',
-      emptySitesPlanLink: 'Tarif wählen',
-    },
-    bill: {
-      checkoutClosed: 'Neue Käufe und Tarifänderungen sind nicht verfügbar.',
-      checkoutClosedH: 'Bezahlte Tarife sind noch nicht verfügbar',
-      checkoutClosedLead: 'Unten sehen Sie die Tarifpreise und Leistungen. Käufe und Tarifänderungen können derzeit nicht abgeschlossen werden. Ein neues Konto kann eine Website hinzufügen und die Inhaberschaft bestätigen. Geplante Prüfungen und kostenpflichtige Berichte sind nicht enthalten. Eine einzelne Seite können Sie auf der Allyfolio-Website kostenlos prüfen.',
-      checkoutClosedScan: 'Eine Seite kostenlos prüfen',
-      cancel: 'Abo kündigen',
-      cancelHint: 'Ihr Tarif bleibt bis zum Ende des aktuellen Abrechnungszeitraums aktiv. Danach erfolgt keine weitere Abbuchung.',
-      canceled: 'Ihr Abo endet zum Ende des aktuellen Abrechnungszeitraums.',
-      cancelsOn: ['Ihr Abo endet am ', '. Geplante Prüfungen stoppen nach diesem Datum.'],
-      cancelConfirmTitle: 'Dieses Abo kündigen?',
-      cancelConfirmLead: 'Die Kündigung wird zum Ende des aktuellen Abrechnungszeitraums wirksam. Bis dahin können Sie Ihren Tarif weiter nutzen, und es wird nicht erneut abgebucht.',
-      cancelConfirmLeadOn: ['Die Kündigung wird am ', ' wirksam. Bis dahin können Sie Ihren Tarif weiter nutzen, und es wird nicht erneut abgebucht.'],
-      cancelKeep: 'Abo behalten', cancelConfirm: 'Ja, Abo kündigen', cancelConfirmBusy: 'Wird gekündigt…',
-    },
-    landing: {
-      title: 'Allyfolio',
-      pageTitle: 'Startseite',
-      eyebrow: 'Barrierefreiheits-Monitoring',
-      h1: 'Barrierefreiheits-Monitoring für EAA und BFSG',
-      lead: 'Allyfolio hilft Website-Betreibern bei der Vorbereitung auf den European Accessibility Act (EAA) und das deutsche BFSG: geplante automatisierte Prüfungen, eine zeitgestempelte Nachweisdokumentation, PDF-Berichte und ein Entwurf der Barrierefreiheitserklärung.',
-      note: 'Automatisierte Tests finden laut einer Deque-Studie rund 57 % der Barrieren. Eine manuelle Prüfung durch Menschen bleibt erforderlich. Allyfolio bietet kein Overlay-Widget.',
-      plansH: 'Tarife',
-      starter: 'Starter', starterPrice: '19 €/Monat',
-      business: 'Business', businessPrice: '39 €/Monat',
-      agency: 'Agency', agencyPrice: '99 €/Monat',
-      oneoff: 'Einmal-Bericht', oneoffPrice: '49 €',
-      pricesNote: 'Preise zzgl. MwSt. Jederzeit kündbar.',
-      pricingLink: 'Tarife vergleichen auf allyfolio.com/pricing',
-      refund: 'Rückerstattung auf Anfrage innerhalb von 30 Tagen. Keine kostenlose Testphase.',
-      company: 'Betrieben von der Xiamen Miaoerduo Trading Co., Ltd.',
-      contact: 'Kontakt',
-      contactEmail: 'hello@allyfolio.com',
-      login: 'Anmelden',
-      signup: 'Registrieren',
-      legalH: 'Rechtliches',
-      paidStatusH: 'Sie können jetzt ein Konto erstellen',
-      paidStatus: 'Registrierung und Anmeldung sind geöffnet. Bezahlte Tarife sind noch nicht verfügbar. Ein neues Konto kann eine Website hinzufügen und die Inhaberschaft bestätigen; geplante Prüfungen und PDF-Berichte sind nicht enthalten. Eine einzelne Seite können Sie auf der Allyfolio-Website kostenlos prüfen.',
-    },
-    impacts: { critical: 'Kritisch', serious: 'Schwerwiegend', moderate: 'Mittel', minor: 'Gering' },
-    mon: {
-      score: 'Interner Allyfolio-Wert – kein Maß für die Einhaltung rechtlicher Anforderungen', scoreOutOf: 'von 100', scoreAria: (n) => `Interner Allyfolio-Wert: ${n} von 100. Kein Maß für die Einhaltung rechtlicher Anforderungen.`,
-      scoreNote: 'Unsere eigene gewichtete Zusammenfassung der automatisierten Prüfungen (kritische Probleme zählen am stärksten), kein Branchenstandard. Automatisierte Tests finden nur einen Teil der Barrieren (laut Deque etwa 57 %). Dieser Wert ist kein vollständiges Barrierefreiheits-Audit und keine rechtliche Bewertung.',
-      bySeverity: 'Offene Probleme nach Schweregrad', vsLast: 'Seit der letzten Prüfung', vsLastNone: 'Erste Prüfung – noch kein Vergleich möglich',
-      vsLastDelta: (d) => d < 0 ? `${-d} offene Probleme weniger` : d > 0 ? `${d} offene Probleme mehr` : 'Keine Veränderung bei den offenen Problemen', vsLastNF: (n, f) => `${n} neu · ${f} behoben`,
-      bestPractice: 'Best Practice',
-    },
-    rep: {
-      title: (s) => `Barrierefreiheitsbericht – ${s}`, kind: 'Bericht zur Barrierefreiheitsprüfung', finished: 'Prüfung abgeschlossen am', pagesChecked: (n, lim) => `${n} ${pl(n, 'Seite', 'Seiten')} geprüft (Limit ${lim})`,
-      compared: (n, f) => `Im Vergleich zur vorherigen Prüfung: ${n} neu, ${f} behoben.`,
-      coversH: 'Was dieser Bericht abdeckt.', covers: 'Er listet Probleme auf, die automatisierte Prüfungen (axe-core in einem echten Chromium-Browser) anhand der WCAG-2.0–2.2-Regeln der Stufen A und AA gefunden haben. Automatisierte Tests finden etwa 57 % der Barrieren (Deque-Studie). Der Bericht zeigt nicht, dass die Website die WCAG oder den European Accessibility Act erfüllt; eine manuelle Prüfung durch Menschen ist weiterhin nötig.',
-      byRule: 'Probleme nach Regel', colImpact: 'Auswirkung', colIssue: 'Problem', colWcag: 'WCAG', colElements: 'Betroffene Elemente', colPages: 'Seiten', none: 'Die automatisierten Prüfungen haben keine Probleme gefunden.',
-      topPages: 'Seiten nach betroffenen Elementen', colPage: 'Seite', colIssues: 'Betroffene Elemente', evidence: 'Nachweis',
-      evidenceText: 'Diese Prüfung ist Teil eines nachvollziehbaren, per Hash verketteten Prüfverlaufs. Ihr Nachweis-Hash umfasst jedes erfasste Problem und verknüpft sie mit der vorherigen Prüfung, sodass spätere Änderungen an den gespeicherten Daten durch erneutes Prüfen der Kette erkennbar sind. Einmal täglich wird zudem der jeweils neueste Hash jeder Website außerhalb der Allyfolio-Datenbank gespeichert.',
-      scanId: 'Prüfungs-ID', hash: 'Nachweis-Hash (SHA-256)', prev: 'Vorheriger Hash', firstScan: '– (erste Prüfung)',
-      preparedBy: (n) => `Erstellt von ${n}.`, generated: 'Erstellt mit Allyfolio.', notLegal: 'Dieser Bericht dokumentiert automatisierte Tests und ist keine Rechtsberatung.', page: 'Seite', of: 'von',
-    },
-    manual: {
-      h: 'Manuelle Prüfung',
-      summary: (s) => `${s.pass} bestanden · ${s.fail} nicht bestanden · ${s.na} nicht anwendbar · ${s.not_checked} nicht geprüft (von ${s.total} Kriterien)`,
-      statuses: { not_checked: 'Nicht geprüft', pass: 'Bestanden', fail: 'Nicht bestanden', na: 'Nicht anwendbar' },
-      colCriterion: 'Kriterium', colLevel: 'Stufe', colStatus: 'Status', colNotes: 'Notizen', colLast: 'Zuletzt geprüft', lastBy: (who) => `von ${who}`,
-      pdfLead: 'Status, den das Team in Allyfolio erfasst hatte, als dieser Bericht erstellt wurde. Aufgeführt sind nur Kriterien mit erfasstem Status. Allyfolio prüft diese Einträge nicht.',
-      pdfNone: 'Noch keine Einträge der manuellen Prüfung erfasst.', evLatest: 'Hash des letzten Eintrags',
-      pdfEv: (n, ok) => ok ? `Nachweisprotokoll der manuellen Prüfung: ${n} ${pl(n, 'Eintrag', 'Einträge')}, Hash-Kette bei Erstellung dieses Berichts intakt.` : `Nachweisprotokoll der manuellen Prüfung: ${n} Einträge. Die Hash-Kette ließ sich bei Erstellung dieses Berichts nicht bestätigen.`,
-    },
-    er: {
-      mailSubject: (site, date) => `Barrierefreiheitsbericht: ${site} (${date})`, mailHello: 'Guten Tag,',
-      mailIntro: (site, origin, date) => `anbei erhalten Sie den aktuellen automatisierten Barrierefreiheitsbericht für ${site} (${origin}) aus der Prüfung vom ${date}.`,
-      mailCounts: (p, c, s, m, mi) => `${p} ${pl(p, 'Seite', 'Seiten')} geprüft. Von automatisierten Prüfungen gefundene betroffene Elemente: ${c} kritisch, ${s} schwerwiegend, ${m} mittel, ${mi} gering.`,
-      mailCompared: (n, f) => `Im Vergleich zur vorherigen Prüfung: ${n} neu, ${f} behoben.`,
-      mailLimits: 'Automatisierte Prüfungen finden nur einen Teil aller Barrieren. Der Bericht erklärt, was weiterhin manuell geprüft werden muss. Er ist keine Rechtsberatung.',
-      mailSentBy: (brand, wl, who) => wl ? `Gesendet von ${brand}. Fragen? Antworten Sie einfach auf diese E-Mail (${who}).` : `Gesendet mit Allyfolio im Auftrag von ${who}. Fragen? Antworten Sie einfach auf diese E-Mail.`,
-      mailWhy: (f) => `Sie erhalten diesen Bericht ${f}, weil ein Mitglied des Teams Ihre Adresse hinzugefügt hat.`, mailUnsub: (u) => `Abmelden: ${u}`,
-      freq: { weekly: 'Wöchentlich', monthly: 'Monatlich' }, weekly: 'wöchentlich', monthly: 'monatlich',
-      unsubTitle: 'Von Bericht-E-Mails abmelden', unsubText: (site, email) => `Geplante Barrierefreiheitsberichte für ${site} nicht mehr an ${email} senden?`, unsubBtn: 'Abmelden',
-      unsubDone: 'Sie sind abgemeldet. Sie erhalten diese geplanten Berichte nicht mehr.', unsubInvalid: 'Dieser Abmeldelink ist ungültig oder wurde bereits verwendet.',
-    },
-    cl: { pdfFor: (c) => `Erstellt für ${c}` },
-    cov: {
-      counts: (el, rules, occ, pages) => `${el} betroffene ${pl(el, 'Element', 'Elemente')} · ${rules} ${pl(rules, 'Regel', 'Regeln')} nicht erfüllt · ${occ} Regelverstöße auf ${pages} ${pl(pages, 'Seite', 'Seiten')}`,
-      countsHelp: 'Ein betroffenes Element ist ein Element auf einer Seite, das eine Regel nicht erfüllt; die Zahlen nach Auswirkung zählen betroffene Elemente. Ein Regelverstoß ist eine Regel, die auf einer Seite nicht erfüllt ist, egal wie viele Elemente betroffen sind.',
-      byImpact: 'Betroffene Elemente nach Auswirkung', colElements: 'Betroffene Elemente', colRules: 'Nicht erfüllte Regeln', colPages: 'Seiten',
-      topPages: 'Seiten nach betroffenen Elementen', detailsH: 'Details nach Regel',
-      what: 'Was ist das Problem', who: 'Wer ist betroffen', fix: 'So beheben Sie es', ruleGuide: 'Regelbeschreibung (Deque University)', wcagGuide: 'WCAG verstehen',
-      colPageUrl: 'Seite', colSelector: 'CSS-Selektor', colHtml: 'HTML-Ausschnitt', elementsCaption: (r) => `Betroffene Elemente: ${r}`,
-      shown: (n, total) => `${n} von ${total} betroffenen Elementen angezeigt.`, moreInApp: (n, url) => `${n} ${pl(n, 'weiteres Element ist', 'weitere Elemente sind')} in der App aufgeführt: ${url}`,
-      coverageH: 'Abdeckung der Prüfung', robots: { none: 'Keine robots.txt gefunden.', found: 'robots.txt gefunden; ihre Regeln schränken unseren Crawler nicht ein.', rules: 'Die Regeln der robots.txt für unseren Crawler wurden angewendet (die Startseite wird immer geprüft).' },
-      sitemaps: (files, urls) => files ? `Sitemaps: ${files} ${pl(files, 'Datei', 'Dateien')} mit ${urls} ${pl(urls, 'URL', 'URLs')}.` : 'Keine Sitemap gefunden (geprüft: robots.txt, /sitemap.xml und /sitemap_index.xml).',
-      sources: (sm, links) => `${sm} ${pl(sm, 'Seite', 'Seiten')} aus Sitemaps, ${links} weitere über Links in den gerenderten Seiten gefunden.`,
-      skippedH: 'Gefunden, aber nicht geprüft', colReason: 'Grund', colCount: 'URLs', examples: 'Beispiele', noSkips: 'Alle auf dieser Website gefundenen Seiten wurden geprüft.',
-      reasons: { other_host: 'Links zu anderen Hosts (eine andere Domain oder Subdomain ist eine eigene Website)', file: 'Dateien statt Webseiten (PDF, Bilder, Dokumente)', robots: 'Durch robots.txt gesperrt', query: 'Sehr lange Query-Parameter (Filter, Tracking)', limit: 'Seitenlimit erreicht', duplicate: 'Weiterleitung auf eine bereits geprüfte Seite', redirect_away: 'Weiterleitung auf einen anderen Host', error: 'Konnte nicht geladen werden' },
-      otherHostHint: 'Subdomains und andere Domains sind in Allyfolio eigene Websites. Fügen Sie sie als eigene Website hinzu, um sie zu prüfen.',
-      robotsHintH: 'Wegen robots.txt übersprungene Seiten',
-      robotsHint: 'Einige Seiten wurden aufgrund der robots.txt-Regeln Ihrer Website übersprungen. Als verifizierter Eigentümer können Sie eine vollständige Prüfung sicherstellen, indem Sie Folgendes in Ihre robots.txt einfügen:',
-      robotsHintManaged: 'Einige Seiten wurden aufgrund der robots.txt-Regeln dieser Website übersprungen. Wenn Sie diese Website betreuen, können Sie eine vollständige Prüfung sicherstellen, indem Sie Folgendes in deren robots.txt einfügen:',
-      robotsHintMore: 'Mehr über unseren Crawler:',
-      noCrawl: 'Details zur Abdeckung werden für Prüfungen ab dem 2. November 2026 erfasst.', reportLang: 'Berichtssprache',
-    },
-  });
+  return merge<Dict>(en, deUi(plural) as Over<Dict>);
 }

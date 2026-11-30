@@ -41,14 +41,12 @@ const field = (id: string, label: string, type: string, extra: any = '', hint = 
 
 export function authForm(req: FastifyRequest, mode: 'login' | 'signup', error?: string, email = '', ok?: string, site: string | null = null) {
   const signup = mode === 'signup'; const A = T(req).auth;
-  const deNotice = /^de\b/i.test(String((req.query as any)?.lang ?? '')) && loc(req) === 'en';
   const plan = config.billing.checkoutEnabled ? carriedPlan(req.cookies?.[PLAN_COOKIE] ?? (req.query as any)?.plan) : null; const planName = plan === 'oneoff' ? T(req).bill.oneoffH : plan ? T(req).plans[plan] : '';
   return pg(req, { backToSite: true, title: signup ? A.signupTitle : A.loginTitle, flash: error ? { kind: 'error', msg: error } : ok ? { kind: 'ok', msg: ok } : null, body: html`
   <div class="narrow">
     <div class="card">
       <h1>${signup ? A.signupH : A.loginH}</h1>
       <p class="muted">${signup ? A.signupLead : A.loginLead}</p>
-      ${deNotice ? html`<p class="notice small" lang="de">Hinweis: Die App-Oberfläche ist derzeit auf Englisch; PDF-Berichte und Berichts-E-Mails sind auch auf Deutsch verfügbar.</p>` : ''}
       ${signup && site ? html`<p class="notice small">${A.siteCarry(site)}</p>` : ''}
       ${signup && plan ? html`<p class="notice small">${A.planCarry(planName)}</p>` : ''}
       <form method="post" action="/${mode}">${csrfField(req)}
