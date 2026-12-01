@@ -2,14 +2,14 @@
 // After `astro build`: verifies EN/DE Log in + Sign up links, plan CTAs, free-scan CTAs and status copy
 // across all three launch modes:
 //   1) Pre-launch: PUBLIC_APP_LIVE=false
-//   2) Open sign-up, checkout closed (default): PUBLIC_APP_LIVE!=false && PUBLIC_CHECKOUT_ENABLED!=true
-//   3) Open sign-up + checkout open: PUBLIC_APP_LIVE!=false && PUBLIC_CHECKOUT_ENABLED=true
+//   2) Open sign-up, checkout closed: PUBLIC_CHECKOUT_ENABLED=false (and PUBLIC_APP_LIVE!=false)
+//   3) Open sign-up + checkout open (default): PUBLIC_APP_LIVE!=false && PUBLIC_CHECKOUT_ENABLED!=false
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..', 'dist');
 const live = process.env.PUBLIC_APP_LIVE !== 'false';
-const checkout = live && process.env.PUBLIC_CHECKOUT_ENABLED === 'true';
+const checkout = live && process.env.PUBLIC_CHECKOUT_ENABLED !== 'false';
 const files = {
   enHome: 'index.html',
   enPricing: 'pricing.html',

@@ -4,7 +4,7 @@ import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..', 'dist');
-const checkout = process.env.PUBLIC_APP_LIVE !== 'false' && process.env.PUBLIC_CHECKOUT_ENABLED === 'true';
+const checkout = process.env.PUBLIC_APP_LIVE !== 'false' && process.env.PUBLIC_CHECKOUT_ENABLED !== 'false';
 const fail = (msg) => { console.error(msg); process.exit(1); };
 const html = (rel) => {
   const p = resolve(root, rel);
@@ -32,8 +32,10 @@ must(agency, /Paddle/, 'agency MoR');
 must(agency, /30/, 'agency refund window');
 must(agency, /\/samples\/allyfolio-beispielbericht-de\.pdf/, 'std sample link');
 must(agency, /\/samples\/allyfolio-whitelabel-beispielbericht-de\.pdf/, 'wl sample link');
-if (checkout) must(agency, /signup\?lang=de(?:&amp;|&)plan=agency/, 'agency signup CTA');
-else {
+if (checkout) {
+  must(agency, /signup\?lang=de(?:&amp;|&)plan=agency/, 'agency signup CTA');
+  if (/Bezahlte Tarife sind noch nicht verfügbar/.test(agency)) fail('agency page: stale checkout-closed copy');
+} else {
   if (/plan=agency/.test(agency)) fail('agency page: must not carry ?plan=agency when checkout is closed');
   must(agency, /Bezahlte Tarife sind noch nicht verfügbar/, 'agency checkout-closed notice');
 }
@@ -72,6 +74,16 @@ const cardFeat = (html, label, wl, ws, badge) => {
 };
 cardFeat(enHome, 'Agency', 'White-label', 'Client workspaces', 'For Agencies');
 cardFeat(deHome, 'Agency', 'White-Label-Berichte im Agentur-Branding', 'Kunden-Arbeitsbereiche', 'Für Agenturen');
+
+if (checkout) {
+  if (/Paid plans are not yet available/.test(enHome)) fail('en home: stale checkout-closed copy');
+  if (/Bezahlte Tarife sind noch nicht verfügbar/.test(deHome)) fail('de home: stale checkout-closed copy');
+  must(enHome, /signup\?lang=en(?:&amp;|&)plan=starter/, 'en home starter CTA');
+  must(enHome, /signup\?lang=en(?:&amp;|&)plan=business/, 'en home business CTA');
+  must(enHome, /signup\?lang=en(?:&amp;|&)plan=agency/, 'en home agency CTA');
+  must(enHome, /signup\?lang=en(?:&amp;|&)plan=oneoff/, 'en home oneoff CTA');
+  must(deHome, /signup\?lang=de(?:&amp;|&)plan=starter/, 'de home starter CTA');
+}
 
 // DE header: English-only destinations marked (EN)
 const deNav = deHome;

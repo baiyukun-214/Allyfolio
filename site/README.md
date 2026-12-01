@@ -37,13 +37,13 @@ Workers Builds (Cloudflare dashboard → Workers → allyfolio → Settings → 
 - Root directory: `site`
 - Build command: `npm ci && npm run build`
 - Deploy command: `npx wrangler deploy`
-- Build variables: `NODE_VERSION=22.22.0` (also pinned in `.node-version`; Astro needs Node ≥ 22.22), optionally `PUBLIC_APP_LIVE` / `PUBLIC_APP_URL` / `PUBLIC_API_BASE`.
+- Build variables: `NODE_VERSION=22.22.0` (also pinned in `.node-version`; Astro needs Node ≥ 22.22), optionally `PUBLIC_APP_LIVE` / `PUBLIC_CHECKOUT_ENABLED` / `PUBLIC_APP_URL` / `PUBLIC_API_BASE`.
 
 URLs: production builds default to `https://app.allyfolio.com` for both the dashboard links (`PUBLIC_APP_URL`) and the API (`PUBLIC_API_BASE`); `astro dev` defaults to `http://localhost:8787`. Set either variable to override; an explicitly empty `PUBLIC_API_BASE` means same origin. The app must allow the site in CORS: `SITE_ORIGINS=https://allyfolio.com,https://www.allyfolio.com`.
 
 **Log in / Sign up / Dashboard** links in the header, mobile menu and footer are always rendered (and switch to “Dashboard” when the `af_logged_in` cookie is set). They do not use `PUBLIC_APP_LIVE`.
 
-**Plan / free-scan flag (`PUBLIC_APP_LIVE`):** paid signup is **live by default** (`APP_LIVE` in `src/lib/api.ts`), so pricing buttons and the free-scan CTA link to app signup (with `?plan=` / `?site=`). Set `PUBLIC_APP_LIVE=false` at build time to revert plan buttons, the free-scan CTA and status notices to pre-launch waitlist mode.
+**Plan / checkout flags:** paid signup and checkout are **live by default** (`APP_LIVE` and `CHECKOUT_LIVE` in `src/lib/api.ts`), so pricing buttons and the free-scan CTA link to app signup (with `?plan=` / `?site=`). An unset Cloudflare `PUBLIC_CHECKOUT_ENABLED` no longer means “plans are not for sale”. Set `PUBLIC_CHECKOUT_ENABLED=false` at build time to keep accounts open but hide paid-plan CTAs; set `PUBLIC_APP_LIVE=false` to revert plan buttons, the free-scan CTA and status notices to pre-launch waitlist mode.
 
 **Indexing:** `/waitlist-check-email` and `/waitlist-error` (all locales) carry `<meta name="robots" content="noindex, follow">` and are excluded from the sitemap (`astro.config.mjs`). Pass `noindex` to `Base.astro` for any other utility page.
 
