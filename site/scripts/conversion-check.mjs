@@ -236,6 +236,8 @@ if (checkout) {
   const bodyAt = bfsgCheck.search(/Keine Rechtsberatung/);
   if (formAt < 0 || bodyAt < 0 || formAt > bodyAt) fail('bfsg-check: free-scan form must appear in the hero, before the article');
 }
+if (/<\/strong>Geprüft/.test(bfsgCheck)) fail('bfsg-check: missing space after </strong> before Geprüft');
+must(bfsgCheck, /unverbindlich\.<\/strong> Geprüft|unverbindlich\. Geprüft/, 'bfsg-check limits: space after unverbindlich.');
 
 for (const file of ['de/bfsg.html', 'de/fuer-agenturen.html']) {
   const body = html(file);
@@ -244,5 +246,22 @@ for (const file of ['de/bfsg.html', 'de/fuer-agenturen.html']) {
     if (!body.includes(`href="${path}"`)) fail(`${file} missing link ${path}`);
   }
 }
+
+const deEaaPost = html('de/blog/what-the-eaa-means-for-smes.html');
+must(deEaaPost, /href="\/de\/blog"/, 'de EAA post back-link href is /de/blog');
+must(deEaaPost, /← Alle Beiträge/, 'de EAA post back-link text');
+if (/← Alle Beiträge \(Englisch\)/.test(deEaaPost)) fail('de EAA post back-link must not say (Englisch) when href is /de/blog');
+
+const statement = html('accessibility-statement.html');
+must(statement, /How we test/, 'statement How we test heading');
+must(statement, /English and German public page/, 'statement axe coverage includes German public pages');
+must(statement, /internal Chinese pages/, 'statement mentions internal Chinese pages only as tested routes');
+if (/every page, in English and Chinese/.test(statement)) fail('statement must not describe only English and Chinese axe coverage');
+if (/zoom up to 200%/.test(statement)) fail('statement must not claim a zoom-to-200% test that is not in the suite');
+must(statement, /free scan form needs JavaScript/i, 'statement free-scan JS limitation');
+if (/waitlist form still submits/i.test(statement) || /waitlist and free scan forms/i.test(statement)) {
+  fail('statement must not describe the removed marketing waitlist form');
+}
+if (BANNED.test(statement)) fail('statement: forbidden wording');
 
 console.log('conversion-check: agency landing, PDFs, plans, FreeScan CTAs, DE nav, privacy, sitemap, AVV, BFSG, DE guides OK');

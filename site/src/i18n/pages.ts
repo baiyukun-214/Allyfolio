@@ -218,14 +218,13 @@ const base: Record<'en' | 'zh-CN', Pages> = {
 <p>We want allyfolio.com to be usable by everyone. We aim to meet WCAG 2.2 level AA.</p>
 <h2>How we test</h2>
 <ul>
-<li>Automated checks with axe-core on every page, in English and Chinese, before each release.</li>
-<li>Keyboard-only navigation checks.</li>
-<li>Checks for reduced motion, zoom up to 200% and colour contrast.</li>
+<li>Automated checks with axe-core on every built English and German public page, and on the internal Chinese pages, before each release. These checks include colour-contrast rules.</li>
+<li>A Playwright check of the site header, including keyboard focus and reduced-motion behaviour, on the English and Chinese home pages.</li>
 </ul>
 <p>Automated testing finds only part of the issues, so we also review pages manually.</p>
 <h2>Known limitations</h2>
 <ul>
-<li>The waitlist and free scan forms need JavaScript for inline results; without it, the waitlist form still submits and shows a confirmation page.</li>
+<li>The free scan form needs JavaScript to run a scan and show results. Without JavaScript, the form cannot run a scan.</li>
 </ul>
 <h2>No overlay</h2>
 <p>This site does not use an accessibility overlay widget.</p>
