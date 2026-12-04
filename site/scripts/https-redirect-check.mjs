@@ -32,4 +32,16 @@ assert.equal(redir3.headers.get('location'), 'https://www.allyfolio.com/');
 const cfHttps = new Request('http://allyfolio.com/', { headers: { 'CF-Visitor': '{"scheme":"https"}' } });
 assert.equal(requestIsHttp(cfHttps), false);
 
-console.log('https-redirect-check: HTTP requests get a 301 to HTTPS; HTTPS is served as usual');
+// /de/dpa must be a real HTTP 301 to the canonical German AVV (not a 200 + meta refresh).
+for (const path of ['/de/dpa', '/de/dpa/', '/de/dpa.html']) {
+  const httpsDpa = new Request('https://allyfolio.com' + path, { method: 'GET' });
+  const dpaRedir = await worker.fetch(httpsDpa, env);
+  assert.equal(dpaRedir.status, 301, path + ' https status');
+  assert.equal(dpaRedir.headers.get('location'), 'https://allyfolio.com/de/avv', path + ' https location');
+}
+const httpDpa = new Request('http://allyfolio.com/de/dpa?x=1', { method: 'HEAD' });
+const httpDpaRedir = await worker.fetch(httpDpa, env);
+assert.equal(httpDpaRedir.status, 301);
+assert.equal(httpDpaRedir.headers.get('location'), 'https://allyfolio.com/de/avv?x=1');
+
+console.log('https-redirect-check: HTTP requests get a 301 to HTTPS; HTTPS is served as usual; /de/dpa is a 301 to /de/avv');

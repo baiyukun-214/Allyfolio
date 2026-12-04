@@ -53,6 +53,9 @@ test('German UI strings are actually German on core surfaces', () => {
   assert.equal(D.bill.cancelConfirmTitle, 'Dieses Abo kündigen?');
   assert.match(D.bill.wl, /Agency-Tarif, 99 €\/Monat/);
   assert.equal(D.layout.billing, 'Abrechnung');
+  assert.equal(D.layout.refund, 'Rückerstattung');
+  assert.equal(D.auth.magicH, 'Lieber einen Anmeldelink?');
+  assert.doesNotMatch(`${D.auth.magicH} ${D.auth.exists} ${D.auth.magicBtn}`, /Magic Link/i);
   assert.notEqual(D.auth.magicBtn, E.auth.magicBtn);
   assert.notEqual(D.mon.scanNow, E.mon.scanNow);
 });

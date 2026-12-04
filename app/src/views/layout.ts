@@ -12,6 +12,20 @@ export const siteLink = (l: Locale, path = '/') => {
 };
 /** Header language switcher: other customer-facing UI languages (PUBLIC_LOCALES = en, de).
  *  Internal Chinese sessions (?lang=zh) also get links back to English and German; Chinese is never offered to customers. */
+
+/** Legal links in the app footer. German includes AVV; the refund label is the 30-day refund policy, not a Widerrufsbelehrung. */
+export function legalLinks(locale: Locale) {
+  const L = t(locale).layout;
+  const items: [string, string][] = [
+    [siteLink(locale, '/terms'), L.terms],
+    [siteLink(locale, '/privacy'), L.privacy],
+    [siteLink(locale, '/refund'), L.refund],
+    ...(locale === 'de' ? [[siteLink(locale, '/avv'), 'AVV'] as [string, string]] : []),
+    [siteLink(locale, '/imprint'), L.imprint],
+  ];
+  return items.map(([href, label]) => html`<li><a href="${href}">${label}</a></li>`);
+}
+
 export function langSwitch(locale: Locale, path = '/') {
   const others = pickerLocales(PUBLIC_LOCALES, locale).filter((x) => x !== locale);
   if (!others.length) return '';
@@ -33,6 +47,6 @@ ${langSwitch(locale, path)}
 ${user ? html`<li><form method="post" action="/logout"><button class="btn btn-secondary" type="submit">${L.logout}<span class="sr-only"> ${user.email}</span></button></form></li>` : html`<li><a href="/login">${L.login}</a></li><li><a class="btn btn-primary" href="/signup">${L.signup}</a></li>`}
 </ul></nav></div></header>
 <main id="main" tabindex="-1">${backToSite ? html`<p class="back-site"><a href="${siteLink(locale)}">${L.backToSite}</a></p>` : ''}${user?.teams && user.teams.length > 1 && user.switchCsrf ? html`<form class="team-bar" method="post" action="/app/team/switch">${user.switchCsrf}<input type="hidden" name="next" value="${path}"><label for="switch-team">${L.teamSwitchLabel}</label><select id="switch-team" name="team_id">${user.teams.map((tm) => html`<option value="${tm.id}" ${tm.id === user.teamId ? 'selected' : ''}>${tm.name}</option>`)}</select><button class="btn btn-secondary" type="submit">${L.teamSwitchBtn}</button></form>` : ''}${flash ? html`<div class="alert alert-${flash.kind}" role="${flash.kind === 'error' ? 'alert' : 'status'}">${flash.msg}</div>` : ''}${body}<div class="toasts" id="toasts" role="status" aria-live="polite"></div></main>
-<footer><div class="in"><p>${L.footer}</p><ul class="footlinks"><li><a href="${siteLink(locale)}">${L.website}</a></li><li><a href="${siteLink(locale, '/blog')}">${L.blog}</a></li><li><a href="${siteLink(locale, '/pricing')}">${L.pricing}</a></li></ul><ul class="footlinks" aria-label="${L.legal}"><li><a href="${siteLink(locale, '/terms')}">${L.terms}</a></li><li><a href="${siteLink(locale, '/privacy')}">${L.privacy}</a></li><li><a href="${siteLink(locale, '/refund')}">${L.refund}</a></li><li><a href="${siteLink(locale, '/imprint')}">${L.imprint}</a></li></ul></div></footer>
+<footer><div class="in"><p>${L.footer}</p><ul class="footlinks"><li><a href="${siteLink(locale)}">${L.website}</a></li><li><a href="${siteLink(locale, '/blog')}">${L.blog}</a></li><li><a href="${siteLink(locale, '/pricing')}">${L.pricing}</a></li></ul><ul class="footlinks" aria-label="${L.legal}">${legalLinks(locale)}</ul></div></footer>
 </body></html>`.__html;
 }

@@ -264,4 +264,34 @@ if (/waitlist form still submits/i.test(statement) || /waitlist and free scan fo
 }
 if (BANNED.test(statement)) fail('statement: forbidden wording');
 
+// German marketing prices use "19 €", not English-style "€19"
+for (const [file, label] of [['de.html', 'de home'], ['de/pricing.html', 'de pricing'], ['de/fuer-agenturen.html', 'de agencies'], ['de/free-scan.html', 'de freescan'], ['de/bfsg-check.html', 'de bfsg-check']]) {
+  const body = html(file);
+  if (/€(?:19|39|49|99)/.test(body)) fail(`${label}: German pages must use "19 €" style, not "€19"`);
+  must(body, /zzgl\.\s*MwSt/, `${label} VAT`);
+}
+must(html('de.html'), /19\s*€/, 'de home 19 €');
+must(html('de/pricing.html'), /19\s*€/, 'de pricing 19 €');
+must(html('de/pricing.html'), /39\s*€/, 'de pricing 39 €');
+must(html('de/pricing.html'), /99\s*€/, 'de pricing 99 €');
+must(html('de/pricing.html'), /49\s*€/, 'de pricing 49 €');
+must(html('de/fuer-agenturen.html'), /99\s*€/, 'de agencies 99 €');
+must(html('de/free-scan.html'), /19\s*€/, 'de freescan 19 €');
+must(html('de/bfsg-check.html'), /19\s*€/, 'de bfsg-check 19 €');
+must(html('free-scan.html'), /Monitor this site — €19\/mo/, 'en freescan CTA unchanged');
+
+const deStatement = html('de/accessibility-statement.html');
+must(deStatement, /lang="de"/, 'de statement lang');
+must(deStatement, /<link rel="canonical" href="https:\/\/allyfolio\.com\/de\/accessibility-statement"/, 'de statement canonical');
+must(deStatement, /<link rel="alternate" hreflang="en" href="https:\/\/allyfolio\.com\/accessibility-statement"/, 'de statement hreflang en');
+must(deStatement, /<link rel="alternate" hreflang="de" href="https:\/\/allyfolio\.com\/de\/accessibility-statement"/, 'de statement hreflang de');
+must(deStatement, /So testen wir/, 'de statement how-we-test heading');
+must(deStatement, /öffentlichen Seiten auf Englisch und Deutsch/, 'de statement axe covers DE public pages');
+must(deStatement, /internen chinesischen Seiten/, 'de statement internal Chinese pages');
+must(deStatement, /kostenlosen Scan benötigt JavaScript/, 'de statement free-scan JS limitation');
+if (/Warteliste|waitlist form still submits|zoom up to 200%|auf 200\s*%/i.test(deStatement)) fail('de statement must not mention the waitlist form or a zoom-to-200% test');
+if (BANNED.test(deStatement)) fail('de statement: forbidden wording');
+must(html('de.html'), /href="\/de\/accessibility-statement"/, 'de footer links to German accessibility statement');
+if (/Erklärung zur Barrierefreiheit \(Englisch\)/.test(html('de.html'))) fail('de footer must not still label the statement as English-only');
+
 console.log('conversion-check: agency landing, PDFs, plans, FreeScan CTAs, DE nav, privacy, sitemap, AVV, BFSG, DE guides OK');

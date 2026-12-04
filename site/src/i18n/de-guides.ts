@@ -29,8 +29,8 @@ export const deGuides: Record<DeGuideKey, DeGuide> = {
     title: 'BFSG-Check kostenlos: Website auf Barrierefreiheit prüfen',
     description: 'Prüfen Sie eine Seite Ihrer Website kostenlos auf typische Barrierefreiheitsfehler. Was ein automatisierter BFSG-Check finden kann, wo seine Grenzen liegen und warum nach dem Launch eine regelmäßige Überwachung sinnvoll ist.',
     eyebrow: 'Prüfung',
-    h1: 'Website auf Barrierefreiheit prüfen: ein kostenloser BFSG-Check',
-    lead: 'Starten Sie mit dem kostenlosen Scan einer einzelnen, öffentlich erreichbaren Seite. Automatisierte Prüfungen machen typische, maschinell erkennbare Fehler sichtbar – und zeigen, wo danach eine menschliche Bewertung und eine regelmäßige Überwachung sinnvoll sind.',
+    h1: 'Kostenloser BFSG-Check',
+    lead: 'Prüfen Sie eine öffentlich erreichbare Seite. Automatisierte Tests finden typische Fehler, ersetzen aber keine menschliche Prüfung.',
     html: `
 <p>${DISCLAIMER}</p>
 <h2>Was der kostenlose Check prüft</h2>

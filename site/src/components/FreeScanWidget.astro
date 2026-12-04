@@ -24,7 +24,7 @@ const hostFallback = lang === 'de' ? 'Diese Website' : 'this site';
 ---
 <div class={embed ? 'text-left' : 'contents'}>
       <div>
-      <div class="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
+      <div class:list={["rounded-2xl border border-slate-200 bg-white", embed ? "p-4 sm:p-8" : "p-6 sm:p-8"]}>
         <form id="scan-form" class="space-y-4" data-api={API_BASE} data-lang={lang} data-i18n={JSON.stringify(strings)} data-monitor-base={monitorBase} data-monitor-hash={monitorHash} data-app-url={APP_URL} data-app-live={APP_LIVE ? '1' : '0'} data-checkout-live={CHECKOUT_LIVE ? '1' : '0'} novalidate>
           <div>
             <label for="scan-url" class="block font-medium text-ink">{S.label}</label>
