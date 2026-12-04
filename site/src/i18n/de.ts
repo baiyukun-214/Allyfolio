@@ -125,7 +125,7 @@ export const de: Dict = {
   blog: {
     title: 'Blog', description: 'Praxisnahe Artikel zum European Accessibility Act, zum BFSG und zum Testen digitaler Barrierefreiheit für KMU und Agenturen.',
     eyebrow: 'Blog', h1: 'Notizen zu EAA, BFSG und Barrierefreiheitstests', lead: 'Praxisnahe, verständliche Artikel zu EAA, BFSG und Barrierefreiheitstests.',
-    tags: 'Schlagwörter', minRead: (n: number) => `${n} Min. Lesezeit`, allPosts: '← Alle Beiträge (Englisch)', ctaH: 'Dokumentieren Sie Ihre Arbeit an der Barrierefreiheit', ctaP: 'Geplante Scans und ein Nachweisprotokoll mit Zeitstempeln. Ohne Overlay-Widget.', ctaPOpenFree: 'Erstellen Sie ein Konto, um Ihre Website zu bestätigen und manuelle Prüfungen zu erfassen – oder prüfen Sie eine einzelne Seite kostenlos. Bezahlte Tarife für geplante Scans sind noch nicht verfügbar.', ctaBtn: 'Auf die Warteliste',
+    tags: 'Schlagwörter', minRead: (n: number) => `${n} Min. Lesezeit`, allPosts: '← Alle Beiträge', ctaH: 'Dokumentieren Sie Ihre Arbeit an der Barrierefreiheit', ctaP: 'Geplante Scans und ein Nachweisprotokoll mit Zeitstempeln. Ohne Overlay-Widget.', ctaPOpenFree: 'Erstellen Sie ein Konto, um Ihre Website zu bestätigen und manuelle Prüfungen zu erfassen – oder prüfen Sie eine einzelne Seite kostenlos. Bezahlte Tarife für geplante Scans sind noch nicht verfügbar.', ctaBtn: 'Auf die Warteliste',
     dateLocale: 'de-DE',
   },
   visuals: {
