@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 import PageHeader from '../components/PageHeader.astro';
 import Icon from '../components/Icon.astro';
 import WeitereLeitfaeden from '../components/WeitereLeitfaeden.astro';
+import FreeScanWidget from '../components/FreeScanWidget.astro';
 import { i18n } from '../i18n';
 import { deGuides, deGuideOrder, type DeGuideKey } from '../i18n/de-guides';
 
@@ -30,10 +31,19 @@ const related = [
 <Base title={G.title} description={G.description} ogType="article" hasTranslation={false}>
   <script type="application/ld+json" set:html={JSON.stringify(faqLd)} />
   <PageHeader eyebrow={G.eyebrow} title={G.h1} lead={G.lead} updated={t.prose.updated} updatedLabel={t.prose.lastUpdated}>
-    <div class="mt-8 flex flex-wrap gap-3">
-      <a href={l('/free-scan')} class="btn btn-primary px-6">Eine Seite kostenlos scannen</a>
-      <a href={l('/fuer-agenturen')} class="btn btn-secondary px-6">Für Agenturen</a>
-    </div>
+    {page === 'bfsg-check' ? (
+      <div class="mt-8 max-w-2xl">
+        <FreeScanWidget embed showLimits />
+        <p class="mt-6">
+          <a href={l('/fuer-agenturen')} class="btn btn-secondary px-6">Für Agenturen</a>
+        </p>
+      </div>
+    ) : (
+      <div class="mt-8 flex flex-wrap gap-3">
+        <a href={l('/free-scan')} class="btn btn-primary px-6">Eine Seite kostenlos scannen</a>
+        <a href={l('/fuer-agenturen')} class="btn btn-secondary px-6">Für Agenturen</a>
+      </div>
+    )}
   </PageHeader>
   <div class="mx-auto max-w-6xl px-4 py-14 grid gap-12 lg:grid-cols-12">
     <div class="lg:col-span-8">

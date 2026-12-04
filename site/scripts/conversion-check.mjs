@@ -103,6 +103,10 @@ if (checkout) {
   must(deScan, /plan=starter/, 'de freescan starter plan');
   must(deScan, /plan=oneoff/, 'de freescan one-off plan');
   must(deScan, /19\s*€\/Monat|€19\/Monat|19 €\/Monat/, 'de freescan starter price');
+  must(deScan, /Diese Website überwachen — 19 €\/Monat, zzgl\. MwSt\./, 'de freescan German starter CTA + VAT');
+  if (/this site überwachen/i.test(deScan)) fail('de freescan: English fallback “this site” must not appear in the German CTA');
+  must(deScan, /Einmal-Bericht — 49 €, zzgl\. MwSt\./, 'de freescan German one-off CTA + VAT');
+  must(enScan, /Monitor this site — €19\/mo/, 'en freescan English starter CTA unchanged');
 } else {
   if (/id="oneoff-cta"/.test(enScan) || /id="oneoff-cta"/.test(deScan)) fail('freescan: must not render oneoff CTA when checkout is closed');
 }
@@ -210,6 +214,27 @@ for (const [file, needle, ...res] of GUIDES) {
   must(body, /zzgl\.\s*MwSt/, `${file} VAT`);
   for (const re of res) must(body, re, `${file} ${re}`);
   if (BANNED.test(body)) fail(`${file}: forbidden wording`);
+}
+
+const bfsgCheck = html('de/bfsg-check.html');
+must(bfsgCheck, /id="scan-form"/, 'bfsg-check embeds free-scan form');
+must(bfsgCheck, /id="scan-url"/, 'bfsg-check form has URL field');
+must(bfsgCheck, /id="scan-submit"/, 'bfsg-check form is submittable');
+must(bfsgCheck, /Kostenlos &amp; unverbindlich|Kostenlos & unverbindlich/, 'bfsg-check limits: kostenlos & unverbindlich');
+must(bfsgCheck, /nur eine öffentlich erreichbare Seite/, 'bfsg-check limits: one public page');
+must(bfsgCheck, /höchstens fünf Mal pro Stunde/, 'bfsg-check limits: 5 per hour');
+must(bfsgCheck, /kein kostenloses Probeabo/, 'bfsg-check limits: not a free trial');
+must(bfsgCheck, /kein vollständiges Audit der gesamten Website/, 'bfsg-check limits: not a full-site audit');
+if (checkout) {
+  must(bfsgCheck, /plan=starter/, 'bfsg-check starter plan link');
+  must(bfsgCheck, /plan=oneoff/, 'bfsg-check one-off plan link');
+  must(bfsgCheck, /Diese Website überwachen — 19 €\/Monat, zzgl\. MwSt\./, 'bfsg-check German starter CTA + VAT');
+}
+// Form must be in the hero, before the legal-disclaimer / article body (not only a jump to /de/free-scan).
+{
+  const formAt = bfsgCheck.search(/id="scan-form"/);
+  const bodyAt = bfsgCheck.search(/Keine Rechtsberatung/);
+  if (formAt < 0 || bodyAt < 0 || formAt > bodyAt) fail('bfsg-check: free-scan form must appear in the hero, before the article');
 }
 
 for (const file of ['de/bfsg.html', 'de/fuer-agenturen.html']) {
