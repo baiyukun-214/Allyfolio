@@ -1,12 +1,11 @@
 import { html } from '../lib/html.ts';
 import { config } from '../config.ts';
 import { t, type Locale } from '../i18n.ts';
-import { siteLink } from './layout.ts';
+import { siteLink, legalLinks } from './layout.ts';
 
 /** Public product page for logged-out visitors at `/`. Copy must stay within the project wording rules (no over-claim words; DE/ZH equivalents likewise). */
 export function landingBody(locale: Locale = 'en') {
   const L = t(locale).landing;
-  const Lay = t(locale).layout;
   const price = (name: string, amount: string) => html`<li class="landing-plan"><span class="landing-plan-name">${name}</span><span class="landing-plan-price">${amount}</span></li>`;
   return html`
   <section class="landing-hero" aria-labelledby="landing-h1">
@@ -37,11 +36,6 @@ export function landingBody(locale: Locale = 'en') {
     <p>${L.company}</p>
     <p>${L.contact}: <a href="mailto:hello@allyfolio.com">${L.contactEmail}</a></p>
     <h3 class="landing-legal-h">${L.legalH}</h3>
-    <ul class="footlinks landing-legal">
-      <li><a href="${siteLink(locale, '/terms')}">${Lay.terms}</a></li>
-      <li><a href="${siteLink(locale, '/privacy')}">${Lay.privacy}</a></li>
-      <li><a href="${siteLink(locale, '/refund')}">${Lay.refund}</a></li>
-      <li><a href="${siteLink(locale, '/imprint')}">${Lay.imprint}</a></li>
-    </ul>
+    <ul class="footlinks landing-legal">${legalLinks(locale)}</ul>
   </section>`;
 }

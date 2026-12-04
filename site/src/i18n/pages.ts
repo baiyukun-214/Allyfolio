@@ -558,5 +558,23 @@ ${NOTE('/refund')}
 <p>Abonnements (Starter 19 €/Monat, Business 39 €/Monat, Agency 99 €/Monat) werden monatlich abgerechnet und können jederzeit im Bereich „Abrechnung“ der App gekündigt werden. Die Kündigung wird zum Ende des laufenden Abrechnungszeitraums wirksam; danach fallen keine weiteren Kosten an. Möchten Sie auch die letzte Zahlung zurückerhalten, beantragen Sie dies wie oben beschrieben innerhalb von 30 Tagen nach dieser Zahlung.</p>
 <h2>Weitere Informationen</h2>
 <p>Siehe unsere <a href="/de/terms">Nutzungsbedingungen</a> und die <a href="${PADDLE_TERMS}" hreflang="en">Käuferbedingungen von Paddle</a>. Fragen: ${MAIL}.</p>` },
+
+  statement: { eyebrow: 'legal', title: 'Erklärung zur Barrierefreiheit', description: 'Erklärung zur Barrierefreiheit für allyfolio.com: Zielstandard, Testmethoden, bekannte Einschränkungen und Feedback.', html: `
+${NOTE('/accessibility-statement')}
+<p>Wir möchten, dass allyfolio.com für alle nutzbar ist. Unser Ziel ist WCAG 2.2 Stufe AA.</p>
+<h2>So testen wir</h2>
+<ul>
+<li>Vor jeder Veröffentlichung prüfen wir alle gebauten öffentlichen Seiten auf Englisch und Deutsch sowie die internen chinesischen Seiten automatisch mit axe-core. Diese Prüfungen umfassen auch Regeln zum Farbkontrast.</li>
+<li>Zusätzlich prüfen wir mit Playwright die Website-Kopfzeile, einschließlich Tastaturfokus und Verhalten bei reduzierter Bewegung, auf der englischen und der chinesischen Startseite.</li>
+</ul>
+<p>Automatisierte Tests finden nur einen Teil der Probleme, daher prüfen wir Seiten auch manuell.</p>
+<h2>Bekannte Einschränkungen</h2>
+<ul>
+<li>Das Formular für den kostenlosen Scan benötigt JavaScript, um einen Scan auszuführen und Ergebnisse anzuzeigen. Ohne JavaScript kann das Formular keinen Scan ausführen.</li>
+</ul>
+<h2>Kein Overlay</h2>
+<p>Diese Website verwendet kein Overlay-Widget zur Barrierefreiheit.</p>
+<h2>Feedback</h2>
+<p>Wenn Sie auf eine Barriere stoßen, schreiben Sie bitte an ${MAIL}. Wir bemühen uns, innerhalb von 5 Werktagen zu antworten.</p>` },
 };
 export const prosePages: Record<Locale, Pages> = { ...base, de };

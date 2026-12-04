@@ -8,10 +8,11 @@ interface Props { detailed?: boolean }
 const { detailed = false } = Astro.props;
 const { t, l, lang } = i18n(Astro.url.pathname);
 const P = t.plans;
+const euro = (n: string) => lang === 'de' ? `${n} €` : `€${n}`;
 const plans = [
-  { ...P.items.starter, key: 'starter', price: '€19' },
-  { ...P.items.business, key: 'business', price: '€39' },
-  { ...P.items.agency, key: 'agency', price: '€99', highlight: true, badge: P.forAgencies },
+  { ...P.items.starter, key: 'starter', price: euro('19') },
+  { ...P.items.business, key: 'business', price: euro('39') },
+  { ...P.items.agency, key: 'agency', price: euro('99'), highlight: true, badge: P.forAgencies },
 ];
 const shown = (p: typeof plans[number]) => detailed ? [...p.features, ...p.extra] : p.features.slice(0, 4);
 const uid = detailed ? 'pd' : 'ph';
@@ -53,7 +54,7 @@ const ctaLabel = CHECKOUT_LIVE ? P.start : P.join;
       <Tile name="ticket" class="mb-4" />
       <h3 class="text-lg font-semibold text-ink">{P.oneoffTitle}</h3>
       <p class="mt-1 text-sm text-muted">{P.oneoffText}</p>
-      <p class="mt-6 flex items-baseline gap-1.5"><span class="text-5xl font-bold tracking-tight">€49</span><span class="text-sm text-muted">{P.oneoffPer}</span></p>
+      <p class="mt-6 flex items-baseline gap-1.5"><span class="text-5xl font-bold tracking-tight">{euro('49')}</span><span class="text-sm text-muted">{P.oneoffPer}</span></p>
       <p class="mt-1 text-xs text-muted">{P.exVat}</p>
       <ul class="mt-6 space-y-3 text-sm border-t border-slate-200 pt-6">
         {P.oneoffFeatures.map((f) => (<li class="flex gap-2.5"><span class="text-brand-500"><Icon name="check" /></span>{f}</li>))}

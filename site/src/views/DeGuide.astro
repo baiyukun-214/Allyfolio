@@ -30,11 +30,11 @@ const related = [
 ---
 <Base title={G.title} description={G.description} ogType="article" hasTranslation={false}>
   <script type="application/ld+json" set:html={JSON.stringify(faqLd)} />
-  <PageHeader eyebrow={G.eyebrow} title={G.h1} lead={G.lead} updated={t.prose.updated} updatedLabel={t.prose.lastUpdated}>
+  <PageHeader eyebrow={G.eyebrow} title={G.h1} lead={G.lead} updated={page === 'bfsg-check' ? undefined : t.prose.updated} updatedLabel={t.prose.lastUpdated} compact={page === 'bfsg-check'}>
     {page === 'bfsg-check' ? (
-      <div class="mt-8 max-w-2xl">
+      <div class="mt-4 md:mt-8 max-w-2xl">
         <FreeScanWidget embed showLimits />
-        <p class="mt-6">
+        <p class="mt-4 md:mt-6">
           <a href={l('/fuer-agenturen')} class="btn btn-secondary px-6">Für Agenturen</a>
         </p>
       </div>
