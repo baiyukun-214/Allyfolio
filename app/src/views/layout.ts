@@ -13,14 +13,15 @@ export const siteLink = (l: Locale, path = '/') => {
 /** Header language switcher: other customer-facing UI languages (PUBLIC_LOCALES = en, de).
  *  Internal Chinese sessions (?lang=zh) also get links back to English and German; Chinese is never offered to customers. */
 
-/** Legal links in the app footer. German includes AVV; the refund label is the 30-day refund policy, not a Widerrufsbelehrung. */
+/** Legal links in the app footer. German includes AVV; other locales include DPA in the same position. The refund label is the 30-day refund policy, not a Widerrufsbelehrung. */
 export function legalLinks(locale: Locale) {
   const L = t(locale).layout;
+  const dpaOrAvv: [string, string] = locale === 'de' ? [siteLink(locale, '/avv'), 'AVV'] : [siteLink(locale, '/dpa'), 'DPA'];
   const items: [string, string][] = [
     [siteLink(locale, '/terms'), L.terms],
     [siteLink(locale, '/privacy'), L.privacy],
     [siteLink(locale, '/refund'), L.refund],
-    ...(locale === 'de' ? [[siteLink(locale, '/avv'), 'AVV'] as [string, string]] : []),
+    dpaOrAvv,
     [siteLink(locale, '/imprint'), L.imprint],
   ];
   return items.map(([href, label]) => html`<li><a href="${href}">${label}</a></li>`);

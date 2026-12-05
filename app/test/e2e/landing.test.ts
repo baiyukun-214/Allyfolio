@@ -26,7 +26,10 @@ test('GET / is a public landing for logged-out visitors (no redirect to /login)'
   assert.match(r.body, /\/terms/);
   assert.match(r.body, /\/privacy/);
   assert.match(r.body, /\/refund/);
+  assert.match(r.body, />DPA</);
+  assert.match(r.body, /\/dpa/);
   assert.match(r.body, /\/imprint/);
+  assert.match(r.body, /\/refund[^]*\/dpa[^]*\/imprint/s);
   assert.match(r.body, /57%/);
   // Build banned-word regex from split strings (preflight scans the source).
   const banned = new RegExp([
