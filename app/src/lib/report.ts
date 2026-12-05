@@ -32,10 +32,30 @@ export async function brandingFor(team: any): Promise<Branding> {
   }
   return { name: team.brand_name, color: team.brand_color || '#1e3a8a', logoDataUri: logo, whiteLabel: true };
 }
-const fmt = (iso: string, l: ReportLocale) => new Date(iso).toLocaleString(t(l).dateLocale, { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC';
+/** German report timestamps use Europe/Berlin with MEZ/MESZ and an explicit UTC offset (not “UTC” alone). */
+function berlinZone(d: Date): { abbrev: string; utc: string } {
+  const tz = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', timeZoneName: 'longOffset', hour: '2-digit' }).formatToParts(d).find((p) => p.type === 'timeZoneName')?.value ?? '';
+  const m = tz.match(/([+-])(\d{1,2})(?::?(\d{2}))?/);
+  const hours = Number(m?.[2] ?? '1');
+  const mins = m?.[3] && m[3] !== '00' ? ':' + m[3] : '';
+  const utc = `UTC${m?.[1] ?? '+'}${hours}${mins}`;
+  return { abbrev: hours === 2 ? 'MESZ' : 'MEZ', utc };
+}
+function fmt(iso: string, l: ReportLocale): string {
+  const d = new Date(iso);
+  if (l === 'de') {
+    const clock = d.toLocaleString('de-DE', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Berlin' });
+    const { abbrev, utc } = berlinZone(d);
+    return `${clock} ${abbrev} (${utc})`;
+  }
+  return d.toLocaleString(t(l).dateLocale, { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC';
+}
 
 export function reportHtml(scanId: string, b: Branding, l: ReportLocale = 'en'): string {
   const Tx = t(l), R = Tx.rep, C = Tx.cov;
+  const scoreLabel = b.whiteLabel ? Tx.mon.scoreWhiteLabel : Tx.mon.score;
+  const pdfLead = b.whiteLabel ? Tx.manual.pdfLeadWhiteLabel : Tx.manual.pdfLead;
+  const evidenceText = b.whiteLabel ? R.evidenceTextWhiteLabel : R.evidenceText;
   const scan = get<any>('SELECT c.*, s.name AS site_name, s.origin FROM scans c JOIN sites s ON s.id = c.site_id WHERE c.id = ?', scanId);
   const S = scanSummary(scanId), appLink = `${config.appUrl}/app/scans/${scanId}`;
   const X = Tx.manual, manual = checklist(scan.site_id).filter((r) => r.status !== 'not_checked'), msum = manualSummary(scan.site_id), mev = verifyEvidence(scan.site_id);
@@ -66,7 +86,7 @@ export function reportHtml(scanId: string, b: Branding, l: ReportLocale = 'en'):
   <h2 style="margin-top:8px">${C.byImpact}</h2>
   <div class="stats">${IMPACTS.map((k) => html`<div class="stat"><span class="muted">${Tx.impacts[k]}</span><b>${scan[k]}</b></div>`)}</div>
   ${scan.new_issues != null ? html`<p class="vs-last"><b>${R.compared(scan.new_issues, scan.fixed_issues)}</b></p>` : ''}
-  <section class="score" aria-labelledby="score-h" aria-describedby="score-note"><p><b id="score-h">${Tx.mon.score}:</b> <span class="v">${automatedScore(scan)}</span> <span class="muted">${Tx.mon.scoreOutOf}</span></p><p class="muted" id="score-note">${Tx.mon.scoreNote}</p></section>
+  <section class="score" aria-labelledby="score-h" aria-describedby="score-note"><p><b id="score-h">${scoreLabel}:</b> <span class="v">${automatedScore(scan)}</span> <span class="muted">${Tx.mon.scoreOutOf}</span></p><p class="muted" id="score-note">${Tx.mon.scoreNote}</p></section>
   <div class="note"><b>${R.coversH}</b> ${R.covers}</div>
   <h2>${R.byRule}</h2>
   <table><thead><tr><th>${R.colImpact}</th><th>${R.colIssue}</th><th>${R.colWcag}</th><th>${C.colElements}</th><th>${C.colPages}</th></tr></thead><tbody>
@@ -86,14 +106,14 @@ export function reportHtml(scanId: string, b: Branding, l: ReportLocale = 'en'):
     ${r.elements.length > shown.length ? html`<p class="muted">${C.shown(shown.length, r.elements.length)} ${C.moreInApp(r.elements.length - shown.length, appLink)}</p>` : ''}
   </section>`; })}` : ''}
   <h2>${X.h}</h2>
-  <p class="muted">${X.pdfLead}</p>
+  <p class="muted">${pdfLead}</p>
   <p>${X.summary(msum)}</p>
   ${manual.length ? html`<table><thead><tr><th>${X.colCriterion}</th><th>${X.colLevel}</th><th>${X.colStatus}</th><th>${X.colNotes}</th><th>${X.colLast}</th></tr></thead><tbody>
   ${manual.map((r) => html`<tr><td>${r.criterion} ${l === 'zh-CN' ? r.zh : l === 'de' ? CRITERIA_DE[r.criterion] ?? r.en : r.en}</td><td>${r.level}</td><td>${X.statuses[r.status]}</td><td>${r.notes ?? ''}</td><td>${r.checked_at ? fmt(r.checked_at, l) : '–'}${r.checked_by_email ? html`<br>${X.lastBy(r.checked_by_email)}` : ''}</td></tr>`)}
   </tbody></table>` : html`<p>${X.pdfNone}</p>`}
   ${mev.count ? html`<p>${X.pdfEv(mev.count, mev.ok)}<br>${X.evLatest} <code>${mev.head}</code></p>` : ''}
   <h2>${R.evidence}</h2>
-  <p>${R.evidenceText}</p>
+  <p>${evidenceText}</p>
   <p>${R.scanId} <code>${scan.id}</code><br>${R.hash} <code>${scan.evidence_hash}</code><br>${R.prev} <code>${scan.prev_hash ?? R.firstScan}</code></p>
   </main>
   <footer>${b.whiteLabel ? R.preparedBy(b.name) : R.generated} ${R.notLegal}</footer>

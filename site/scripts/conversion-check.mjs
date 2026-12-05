@@ -48,16 +48,33 @@ if (/zertifiziert|garantiert|rechtssicher|manipulationssicher|demnächst|bald ve
 must(html('de/features.html'), /lang="de"/, 'de features lang');
 must(html('de/features.html'), /Funktionen/, 'de features copy');
 must(html('de/blog.html'), /lang="de"/, 'de blog lang');
+must(html('de/blog.html'), /warum-overlays-nicht-funktionieren/, 'de blog index lists overlay post');
+const deOverlay = html('de/blog/warum-overlays-nicht-funktionieren.html');
+must(deOverlay, /lang="de"/, 'de overlay post lang');
+must(deOverlay, /keine Rechtsberatung/, 'de overlay post disclaimer');
+must(deOverlay, /\/blog\/why-accessibility-overlays-dont-work/, 'de overlay post language/hreflang pair');
+if (/zertifiziert|garantiert|rechtssicher|manipulationssicher|demnächst|bald verfügbar|kostenlose Testphase|free trial|100\s*%/i.test(deOverlay)) {
+  fail('de overlay post: forbidden wording');
+}
+const de404 = html('de/404.html');
+must(de404, /lang="de"/, 'de 404 lang');
+must(de404, /Seite nicht gefunden/, 'de 404 title copy');
+must(html('404.html'), /lang="en"/, 'en 404 lang stays English');
+for (const [rel, label] of [['index.html', 'en home'], ['de.html', 'de home']]) {
+  const body = html(rel);
+  if (/id="waitlist-form"|\/api\/waitlist/.test(body)) fail(`${label}: leftover waitlist form or /api/waitlist`);
+}
 
 // Sitemap: new DE paths in, /zh out
 const smFiles = readdirSync(root).filter((f) => f.startsWith('sitemap') && f.endsWith('.xml'));
 const sitemap = smFiles.map((f) => readFileSync(resolve(root, f), 'utf8')).join('\n');
-for (const path of ['/de/fuer-agenturen', '/de/features', '/de/blog', '/de/avv', '/de/bfsg', '/de/bfsg-check', '/de/shopware-barrierefreiheit', '/de/shopify-bfsg', '/de/accessibe-alternative', '/dpa', '/bfsg', '/samples/allyfolio-beispielbericht-de.pdf']) {
+for (const path of ['/de/fuer-agenturen', '/de/features', '/de/blog', '/de/blog/warum-overlays-nicht-funktionieren', '/de/avv', '/de/bfsg', '/de/bfsg-check', '/de/shopware-barrierefreiheit', '/de/shopify-bfsg', '/de/accessibe-alternative', '/dpa', '/bfsg', '/samples/allyfolio-beispielbericht-de.pdf']) {
   // PDFs may or may not be in sitemap (static public files sometimes omitted). Pages must be listed.
   if (path.startsWith('/samples')) continue;
   if (!sitemap.includes(`https://allyfolio.com${path}`)) fail(`sitemap missing ${path}`);
 }
 if (/https:\/\/allyfolio\.com\/zh(\/|"|$)/.test(sitemap)) fail('sitemap must not list /zh');
+if (sitemap.includes('/de/blog/why-accessibility-overlays-dont-work')) fail('sitemap must not list the redirected English-slug DE overlay URL');
 
 // Home Agency card: first four features include white-label + workspaces; For Agencies badge
 const enHome = html('index.html');

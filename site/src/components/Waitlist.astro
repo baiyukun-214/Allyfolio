@@ -47,14 +47,13 @@ const w = t.waitlist;
     </div>
   </div>
 </section>
-)}
-<script>
-  const form = document.getElementById('waitlist-form') as HTMLFormElement | null;
+<script is:inline>
+  const form = document.getElementById('waitlist-form');
   const status = document.getElementById('waitlist-status');
-  const btn = document.getElementById('waitlist-submit') as HTMLButtonElement | null;
+  const btn = document.getElementById('waitlist-submit');
   const siteParam = new URLSearchParams(location.search).get('site');
   if (form && siteParam && /^https?:\/\//.test(siteParam) && siteParam.length <= 500) {
-    (form.elements.namedItem('site') as HTMLInputElement).value = siteParam;
+    form.elements.namedItem('site').value = siteParam;
     const note = document.getElementById('waitlist-site');
     if (note) { note.textContent = (form.dataset.siteNote ?? '').replace('{site}', siteParam); note.hidden = false; }
   }
@@ -62,9 +61,9 @@ const w = t.waitlist;
     e.preventDefault();
     if (!status || !btn) return;
     const d = form.dataset;
-    const email = (form.elements.namedItem('email') as HTMLInputElement).value;
-    const lang = (form.elements.namedItem('lang') as HTMLInputElement).value;
-    const site = (form.elements.namedItem('site') as HTMLInputElement).value || undefined;
+    const email = form.elements.namedItem('email').value;
+    const lang = form.elements.namedItem('lang').value;
+    const site = form.elements.namedItem('site').value || undefined;
     btn.disabled = true; status.textContent = d.sending ?? '';
     try {
       const res = await fetch(`${d.api}/api/waitlist`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, lang, site }) });
@@ -75,3 +74,4 @@ const w = t.waitlist;
     finally { btn.disabled = false; }
   });
 </script>
+)}

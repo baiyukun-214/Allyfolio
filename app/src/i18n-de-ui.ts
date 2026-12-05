@@ -199,6 +199,7 @@ export function deUi(pl: Pl) {
     },
     mon: {
       score: 'Interner Allyfolio-Wert – kein Maß für die Einhaltung rechtlicher Anforderungen',
+      scoreWhiteLabel: 'Wert der automatisierten Prüfung – kein Maß für die Einhaltung rechtlicher Anforderungen',
       scoreOutOf: 'von 100',
       scoreAria: (n: number) => `Interner Allyfolio-Wert: ${n} von 100. Kein Maß für die Einhaltung rechtlicher Anforderungen.`,
       scoreNote: 'Unsere eigene gewichtete Zusammenfassung der automatisierten Prüfungen (kritische Probleme zählen am stärksten), kein Branchenstandard. Automatisierte Tests finden nur einen Teil der Barrieren (laut Deque etwa 57 %). Dieser Wert ist kein vollständiges Barrierefreiheits-Audit und keine rechtliche Bewertung.',
@@ -332,7 +333,7 @@ export function deUi(pl: Pl) {
       robotsHint: 'Einige Seiten wurden aufgrund der robots.txt-Regeln Ihrer Website übersprungen. Als verifizierter Eigentümer können Sie eine vollständige Prüfung sicherstellen, indem Sie Folgendes in Ihre robots.txt einfügen:',
       robotsHintManaged: 'Einige Seiten wurden aufgrund der robots.txt-Regeln dieser Website übersprungen. Wenn Sie diese Website betreuen, können Sie eine vollständige Prüfung sicherstellen, indem Sie Folgendes in deren robots.txt einfügen:',
       robotsHintMore: 'Mehr über unseren Crawler:',
-      noCrawl: 'Details zur Abdeckung werden für Prüfungen ab dem 2. November 2026 erfasst.',
+      noCrawl: 'Für diese Prüfung liegen keine Abdeckungsdetails vor.',
       reportLang: 'Berichtssprache',
     },
     rep: {
@@ -355,6 +356,7 @@ export function deUi(pl: Pl) {
       colIssues: 'Betroffene Elemente',
       evidence: 'Nachweis',
       evidenceText: 'Diese Prüfung ist Teil eines nachvollziehbaren, per Hash verketteten Prüfverlaufs. Ihr Nachweis-Hash umfasst jedes erfasste Problem und verknüpft sie mit der vorherigen Prüfung, sodass spätere Änderungen an den gespeicherten Daten durch erneutes Prüfen der Kette erkennbar sind. Einmal täglich wird zudem der jeweils neueste Hash jeder Website außerhalb der Allyfolio-Datenbank gespeichert. Die Prüfung der gespeicherten Kette belegt nur die interne Konsistenz der vorhandenen Einträge; um das Entfernen verankerter Endeinträge auszuschließen, ist ein Abgleich mit dem externen Anker erforderlich.',
+      evidenceTextWhiteLabel: 'Diese Prüfung ist Teil eines nachvollziehbaren, per Hash verketteten Prüfverlaufs. Ihr Nachweis-Hash umfasst jedes erfasste Problem und verknüpft sie mit der vorherigen Prüfung, sodass spätere Änderungen an den gespeicherten Daten durch erneutes Prüfen der Kette erkennbar sind. Einmal täglich wird zudem der jeweils neueste Hash jeder Website außerhalb der Berichtsdatenbank gespeichert. Die Prüfung der gespeicherten Kette belegt nur die interne Konsistenz der vorhandenen Einträge; um das Entfernen verankerter Endeinträge auszuschließen, ist ein Abgleich mit dem externen Anker erforderlich.',
       scanId: 'Prüfungs-ID',
       hash: 'Nachweis-Hash (SHA-256)',
       prev: 'Vorheriger Hash',
@@ -401,6 +403,7 @@ export function deUi(pl: Pl) {
       notVerified: 'Bestätigen Sie zuerst die Website.',
       disclaimer: 'Die Einträge erfasst Ihr Team. Allyfolio prüft sie nicht, und eine ausgefüllte Checkliste ist kein Barrierefreiheits-Audit und keine rechtliche Bewertung.',
       pdfLead: 'Status, den das Team in Allyfolio erfasst hatte, als dieser Bericht erstellt wurde. Aufgeführt sind nur Kriterien mit erfasstem Status. Allyfolio prüft diese Einträge nicht.',
+      pdfLeadWhiteLabel: 'Status, den das Team erfasst hatte, als dieser Bericht erstellt wurde. Aufgeführt sind nur Kriterien mit erfasstem Status. Diese Einträge werden nicht gesondert geprüft.',
       pdfNone: 'Noch keine Einträge der manuellen Prüfung erfasst.',
       evH: 'Nachweisprotokoll',
       evLead: 'Jede gespeicherte Änderung wird einem nur anhängenden Protokoll hinzugefügt. Jeder Eintrag ist über einen SHA-256-Hash mit dem vorherigen verknüpft und vermerkt den Nachweis-Hash der letzten Prüfung, sodass spätere Änderungen erkennbar wären.',

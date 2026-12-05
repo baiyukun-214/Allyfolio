@@ -74,7 +74,7 @@ export const de: Dict = {
   },
   pricing: {
     title: 'Preise', description: 'Allyfolio-Preise: Starter 19 €/Monat, Business 39 €/Monat, Agency 99 €/Monat oder ein Einmal-Bericht zur Barrierefreiheit für 49 € (einmalig). PDF-Berichte in allen Tarifen.',
-    eyebrow: 'Preise', h1: 'Tarife für Websites jeder Größe', lead: 'Wählen Sie den Tarif, der zu Ihrer Website passt. Alle Preise in Euro, zzgl. MwSt. PDF-Berichte sind in allen Tarifen enthalten. Zahlungen, Rechnungen und EU-Umsatzsteuer wickelt Paddle.com Market Ltd als Merchant of Record ab.',
+    eyebrow: 'Preise', h1: 'Tarife für Websites jeder Größe', lead: 'Alle Preise in Euro, zzgl. MwSt. PDF-Berichte sind in allen Tarifen enthalten.',
     plansSr: 'Tarife', includedH: 'In jedem Tarif enthalten',
     included: ['Automatisierte Scans mit Playwright und axe-core', 'Historie aller Scans und Korrekturen mit Zeitstempeln', 'PDF-Berichte', 'PDF-Berichte per E-Mail, sofort oder wöchentlich bzw. monatlich', 'Checkliste für die manuelle Prüfung der WCAG-2.2-Kriterien (A/AA), die automatisierte Tests nicht vollständig abdecken', 'Hosting in Deutschland (Hetzner, Falkenstein)', 'Kein Overlay-Widget und keine Skripte auf Ihrer Website'],
     disclaimer: 'Allyfolio ist ein Werkzeug für Tests und Dokumentation. Es ersetzt weder die manuelle Prüfung durch Fachleute noch eine Rechtsberatung.',
