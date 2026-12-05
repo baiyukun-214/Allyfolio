@@ -8,9 +8,9 @@ export const PUBLIC_LOCALES: Locale[] = ['en', 'de'];
 const dicts: Record<Locale, Dict> = { en, 'zh-CN': zh, de };
 export const prefix = (l: Locale) => (l === 'zh-CN' ? '/zh' : l === 'de' ? '/de' : '');
 /** Locale-independent paths that have a German page under /de. Everything else links to the English page. */
-export const DE_PATHS = new Set(['/', '/pricing', '/free-scan', '/terms', '/privacy', '/refund', '/imprint', '/accessibility-statement', '/bot', '/features', '/blog', '/blog/what-the-eaa-means-for-smes', '/fuer-agenturen', '/dpa', '/avv', '/bfsg', '/bfsg-check', '/shopware-barrierefreiheit', '/shopify-bfsg', '/accessibe-alternative']);
+export const DE_PATHS = new Set(['/', '/pricing', '/free-scan', '/terms', '/privacy', '/refund', '/imprint', '/accessibility-statement', '/bot', '/features', '/blog', '/blog/what-the-eaa-means-for-smes', '/blog/warum-overlays-nicht-funktionieren', '/fuer-agenturen', '/dpa', '/avv', '/bfsg', '/bfsg-check', '/shopware-barrierefreiheit', '/shopify-bfsg', '/accessibe-alternative']);
 /** English slug → German slug when they differ (DPA ↔ AVV). */
-export const DE_SLUG: Record<string, string> = { '/dpa': '/avv' };
+export const DE_SLUG: Record<string, string> = { '/dpa': '/avv', '/blog/why-accessibility-overlays-dont-work': '/blog/warum-overlays-nicht-funktionieren' };
 export const EN_SLUG: Record<string, string> = Object.fromEntries(Object.entries(DE_SLUG).map(([en, de]) => [de, en]));
 export const hasDe = (base: string) => DE_PATHS.has(base) || base in DE_SLUG || base in EN_SLUG;
 /** Strip a locale prefix and .html suffix → the locale-independent page path ("/" for home). */

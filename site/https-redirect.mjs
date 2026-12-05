@@ -13,26 +13,50 @@ export function requestIsHttp(request) {
   return url.protocol === 'http:';
 }
 
-/** Typo / old German DPA URL → canonical AVV. */
+/** Strip trailing slash and .html so typo / old paths still match. */
+export function normalizePath(pathname) {
+  return pathname.replace(/\/$/, '').replace(/\.html$/, '');
+}
+
+/** Typo / old URLs → their canonical path (same origin). */
+export function canonicalPath(pathname) {
+  const path = normalizePath(pathname);
+  if (path === '/de/dpa') return '/de/avv';
+  if (path === '/sitemap.xml') return '/sitemap-index.xml';
+  if (path === '/de/blog/why-accessibility-overlays-dont-work') return '/de/blog/warum-overlays-nicht-funktionieren';
+  return null;
+}
+
+/** Kept for existing tests. */
 export function dpaPathToAvv(pathname) {
-  const path = pathname.replace(/\/$/, '').replace(/\.html$/, '');
-  return path === '/de/dpa';
+  return normalizePath(pathname) === '/de/dpa';
+}
+
+function isDePath(pathname) {
+  return /^\/de(\/|$)/.test(pathname);
 }
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const http = requestIsHttp(request);
-    if (dpaPathToAvv(url.pathname)) {
+    const dest = canonicalPath(url.pathname);
+    if (dest) {
       url.protocol = 'https:';
-      url.pathname = '/de/avv';
+      url.pathname = dest;
       url.hash = '';
       return Response.redirect(url.toString(), 301);
     }
+    const http = requestIsHttp(request);
     if (http) {
       url.protocol = 'https:';
       return Response.redirect(url.toString(), 301);
     }
-    return env.ASSETS.fetch(request);
+    const res = await env.ASSETS.fetch(request);
+    if (res.status === 404 && isDePath(url.pathname) && normalizePath(url.pathname) !== '/de/404') {
+      const nfUrl = new URL('/de/404', url);
+      const page = await env.ASSETS.fetch(new Request(nfUrl, request));
+      return new Response(page.body, { status: 404, statusText: 'Not Found', headers: page.headers });
+    }
+    return res;
   },
 };

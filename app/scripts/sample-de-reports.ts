@@ -28,9 +28,18 @@ function seed() {
   run("INSERT INTO sites (id, team_id, name, origin, verify_token, verified_at, created_at) VALUES (?, ?, 'Beispielshop (Beispieldaten)', ?, 'sample', ?, ?)",
     SITE_ID, TEAM_ID, ORIGIN, NOW, NOW);
   run("UPDATE sites SET client_id = ? WHERE id = ?", CLIENT_ID, SITE_ID);
-  run(`INSERT INTO scans (id, site_id, kind, status, created_at, started_at, finished_at, pages_scanned, page_limit, critical, serious, moderate, minor, new_issues, fixed_issues, evidence_hash)
-       VALUES (?, ?, 'scheduled', 'done', ?, ?, ?, 3, 100, 2, 3, 1, 1, 2, 1, 'e3b0c44298fc1c149afbf4c8996fb924samplehash')`,
-    SCAN_ID, SITE_ID, NOW, NOW, NOW);
+  const crawl = JSON.stringify({
+    robots: 'found',
+    sitemapFiles: [`${ORIGIN}/sitemap.xml`],
+    sitemapFileCount: 1,
+    sitemapUrls: 8,
+    fromSitemap: 2,
+    fromLinks: 1,
+    skipped: {},
+  });
+  run(`INSERT INTO scans (id, site_id, kind, status, created_at, started_at, finished_at, pages_scanned, page_limit, critical, serious, moderate, minor, new_issues, fixed_issues, evidence_hash, crawl)
+       VALUES (?, ?, 'scheduled', 'done', ?, ?, ?, 3, 100, 2, 3, 1, 1, 2, 1, 'e3b0c44298fc1c149afbf4c8996fb924samplehash', ?)`,
+    SCAN_ID, SITE_ID, NOW, NOW, NOW, crawl);
   const pages = [`${ORIGIN}/`, `${ORIGIN}/produkte`, `${ORIGIN}/kontakt`];
   for (const url of pages) run("INSERT INTO scan_pages (scan_id, url, status) VALUES (?, ?, 200)", SCAN_ID, url);
   const issues: [string, string, string, string, string, string, string][] = [
