@@ -296,6 +296,13 @@ must(html('de/fuer-agenturen.html'), /99\s*€/, 'de agencies 99 €');
 must(html('de/free-scan.html'), /19\s*€/, 'de freescan 19 €');
 must(html('de/bfsg-check.html'), /19\s*€/, 'de bfsg-check 19 €');
 must(html('free-scan.html'), /Monitor this site — €19\/mo/, 'en freescan CTA unchanged');
+// FreeScanWidget client script must show API contrastNote on examples (bundled under _astro/).
+{
+  const chunk = readdirSync(resolve(root, '_astro')).find((f) => f.startsWith('FreeScanWidget') && f.endsWith('.js'));
+  if (!chunk) fail('missing FreeScanWidget client script in dist/_astro');
+  const js = readFileSync(resolve(root, '_astro', chunk), 'utf8');
+  must(js, /\.contrastNote/, 'FreeScanWidget renders contrastNote when present');
+}
 
 const deStatement = html('de/accessibility-statement.html');
 must(deStatement, /lang="de"/, 'de statement lang');

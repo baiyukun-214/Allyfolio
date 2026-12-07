@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { evidenceHashV1, evidenceHashV2, HASH_VERSION, type IssueRecord } from '../lib/evidence.ts';
+import { evidenceHashV1, evidenceHashV3, HASH_VERSION, type IssueRecord } from '../lib/evidence.ts';
 import { get, all, run, now, tx } from '../db.ts';
 import { planOf, pageCap, effectivePlanSql } from '../lib/plans.ts';
 import { scanPage, ruleHelp, type Issue } from '../lib/scanner.ts';
@@ -10,7 +10,7 @@ import { config } from '../config.ts';
 
 export interface SiteScanPayload { siteId: string; kind: 'scheduled' | 'manual' | 'oneoff' }
 
-/** @deprecated v1 scheme, kept for old records – new scans use evidenceHashV2 (see lib/evidence.ts). */
+/** @deprecated v1 scheme, kept for old records – new scans use evidenceHashV3 (see lib/evidence.ts). */
 export const evidenceHash = evidenceHashV1;
 
 export async function runSiteScan(p: SiteScanPayload, log: any = console): Promise<string | null> {
@@ -101,13 +101,22 @@ export async function runSiteScan(p: SiteScanPayload, log: any = console): Promi
     const counts = { critical: 0, serious: 0, moderate: 0, minor: 0 } as Record<string, number>;
     for (const i of issues) counts[i.impact]++;
     const finishedAt = now();
-    const issueRows: IssueRecord[] = issues.map((i) => ({ page_url: i.pageUrl, rule_id: i.ruleId, impact: i.impact, wcag: i.wcag.join(', '), help: i.help, help_url: i.helpUrl ?? null, target: i.target, html: i.html ?? null, fingerprint: i.fingerprint }));
+    const issueRows: IssueRecord[] = issues.map((i) => ({
+      page_url: i.pageUrl, rule_id: i.ruleId, impact: i.impact, wcag: i.wcag.join(', '), help: i.help, help_url: i.helpUrl ?? null,
+      target: i.target, html: i.html ?? null, fingerprint: i.fingerprint,
+      contrast_ratio: i.contrastRatio ?? null, contrast_expected: i.contrastExpected ?? null,
+      contrast_fg: i.contrastFg ?? null, contrast_bg: i.contrastBg ?? null,
+    }));
     const rec = { id, site_id: site.id, kind: p.kind, finished_at: finishedAt, page_limit: cap, pages_scanned: okPages.length, critical: counts.critical, serious: counts.serious,
       moderate: counts.moderate, minor: counts.minor, new_issues: prev ? newIssues.length : null, fixed_issues: prev ? fixed : null, crawl: crawlJson };
-    const hash = evidenceHashV2(prev?.evidence_hash ?? null, rec, pageRows, issueRows);
+    const hash = evidenceHashV3(prev?.evidence_hash ?? null, rec, pageRows, issueRows);
     tx(() => {
       for (const pg of pageRows) run('INSERT OR IGNORE INTO scan_pages (scan_id, url, status, error) VALUES (?,?,?,?)', id, pg.url, pg.status, pg.error);
-      for (const i of issueRows) run('INSERT INTO scan_issues (scan_id, page_url, rule_id, impact, wcag, help, help_url, target, html, fingerprint) VALUES (?,?,?,?,?,?,?,?,?,?)', id, i.page_url, i.rule_id, i.impact, i.wcag, i.help, i.help_url, i.target, i.html, i.fingerprint);
+      for (const i of issueRows) run(
+        'INSERT INTO scan_issues (scan_id, page_url, rule_id, impact, wcag, help, help_url, target, html, fingerprint, contrast_ratio, contrast_expected, contrast_fg, contrast_bg) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        id, i.page_url, i.rule_id, i.impact, i.wcag, i.help, i.help_url, i.target, i.html, i.fingerprint,
+        i.contrast_ratio ?? null, i.contrast_expected ?? null, i.contrast_fg ?? null, i.contrast_bg ?? null,
+      );
       run(`UPDATE scans SET status='done', crawl=?, finished_at=?, pages_scanned=?, critical=?, serious=?, moderate=?, minor=?, new_issues=?, fixed_issues=?, prev_hash=?, evidence_hash=?, hash_version=? WHERE id=?`,
         crawlJson, finishedAt, okPages.length, counts.critical, counts.serious, counts.moderate, counts.minor, rec.new_issues, rec.fixed_issues, prev?.evidence_hash ?? null, hash, HASH_VERSION, id);
     });

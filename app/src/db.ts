@@ -117,6 +117,11 @@ export function db(): DatabaseSync {
     "ALTER TABLE report_deliveries ADD COLUMN run_id TEXT",
     "ALTER TABLE report_deliveries ADD COLUMN state TEXT",
     "CREATE UNIQUE INDEX IF NOT EXISTS report_deliveries_run_recipient ON report_deliveries(run_id, recipient) WHERE run_id IS NOT NULL",
+    // Optional contrast measurements on new issues (axe color-contrast). Nullable; never UPDATE old rows.
+    "ALTER TABLE scan_issues ADD COLUMN contrast_ratio REAL",
+    "ALTER TABLE scan_issues ADD COLUMN contrast_expected REAL",
+    "ALTER TABLE scan_issues ADD COLUMN contrast_fg TEXT",
+    "ALTER TABLE scan_issues ADD COLUMN contrast_bg TEXT",
   ]) { try { _db.exec(m); } catch { /* already applied */ } }
   return _db;
 }

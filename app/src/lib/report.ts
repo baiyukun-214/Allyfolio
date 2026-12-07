@@ -4,7 +4,7 @@ import { html, type Html } from './html.ts';
 import { IMPACTS } from './scanner.ts';
 import { t, type ReportLocale } from '../i18n.ts';
 import { config } from '../config.ts';
-import { scanSummary, coverageSection, guidance, ruleTitle, snippet } from './scanSummary.ts';
+import { scanSummary, withContrastNotes, coverageSection, guidance, ruleTitle, snippet } from './scanSummary.ts';
 import { planOf } from './plans.ts';
 import { safeFetch } from './ssrf.ts';
 import { browser } from './scanner.ts';
@@ -57,7 +57,7 @@ export function reportHtml(scanId: string, b: Branding, l: ReportLocale = 'en'):
   const pdfLead = b.whiteLabel ? Tx.manual.pdfLeadWhiteLabel : Tx.manual.pdfLead;
   const evidenceText = b.whiteLabel ? R.evidenceTextWhiteLabel : R.evidenceText;
   const scan = get<any>('SELECT c.*, s.name AS site_name, s.origin FROM scans c JOIN sites s ON s.id = c.site_id WHERE c.id = ?', scanId);
-  const S = scanSummary(scanId), appLink = `${config.appUrl}/app/scans/${scanId}`;
+  const S = withContrastNotes(scanSummary(scanId), l), appLink = `${config.appUrl}/app/scans/${scanId}`;
   const X = Tx.manual, manual = checklist(scan.site_id).filter((r) => r.status !== 'not_checked'), msum = manualSummary(scan.site_id), mev = verifyEvidence(scan.site_id);
   const client = clientOfSite(scan.site_id);
   const sorted = S.byRule;
@@ -102,7 +102,7 @@ export function reportHtml(scanId: string, b: Branding, l: ReportLocale = 'en'):
     ${guidance(r, l)}
     <table class="el"><caption class="cap">${C.elementsCaption(ruleTitle(r, l))}</caption><colgroup><col style="width:30%"><col style="width:28%"><col style="width:42%"></colgroup>
     <thead><tr><th>${C.colPageUrl}</th><th>${C.colSelector}</th><th>${C.colHtml}</th></tr></thead><tbody>
-    ${shown.map((e) => html`<tr><td><code>${e.pageUrl}</code></td><td><code>${e.target}</code></td><td><pre>${snippet(e.html)}</pre></td></tr>`)}</tbody></table>
+    ${shown.map((e) => html`<tr><td><code>${e.pageUrl}</code></td><td><code>${e.target}</code></td><td><pre>${snippet(e.html)}</pre>${e.contrastNote ? html`<div class="muted" data-contrast>${e.contrastNote}</div>` : ''}</td></tr>`)}</tbody></table>
     ${r.elements.length > shown.length ? html`<p class="muted">${C.shown(shown.length, r.elements.length)} ${C.moreInApp(r.elements.length - shown.length, appLink)}</p>` : ''}
   </section>`; })}` : ''}
   <h2>${X.h}</h2>

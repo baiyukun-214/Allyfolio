@@ -32,6 +32,10 @@ test('POST /api/scan scans a local fixture and summarises by impact with WCAG re
   assert.ok(j.total >= 3, 'expected several issues');
   const rules = j.byImpact.flatMap((g: any) => g.rules.map((r: any) => r.ruleId));
   for (const r of ['image-alt', 'label', 'color-contrast']) assert.ok(rules.includes(r), `missing ${r}: ${rules}`);
+  const cc = j.byImpact.flatMap((g: any) => g.rules).find((r: any) => r.ruleId === 'color-contrast');
+  assert.ok(cc?.examples?.length, 'color-contrast examples');
+  assert.ok(typeof cc.examples[0].contrastRatio === 'number', JSON.stringify(cc.examples[0]));
+  assert.match(cc.examples[0].contrastNote || '', /measured about .+ recommended /);
   const img = j.byImpact.flatMap((g: any) => g.rules).find((r: any) => r.ruleId === 'image-alt');
   assert.ok(img.wcag.some((w: string) => w.startsWith('WCAG 1.1.1')), JSON.stringify(img.wcag));
   assert.match(j.note, /57%/);

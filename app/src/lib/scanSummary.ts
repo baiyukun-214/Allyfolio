@@ -4,8 +4,14 @@ import { pageKey, SKIP_REASONS } from './crawler.ts';
 import { IMPACTS, ruleHelp } from './scanner.ts';
 import { ruleInfo, wcagLink } from './rule-info.ts';
 import { t, type ReportLocale } from '../i18n.ts';
+import { formatContrastNote } from './contrast-issue.ts';
 
-export interface RuleElement { pageUrl: string; target: string; html: string; fingerprint: string }
+export interface RuleElement {
+  pageUrl: string; target: string; html: string; fingerprint: string;
+  contrastRatio?: number | null; contrastExpected?: number | null; contrastFg?: string | null; contrastBg?: string | null;
+  /** Localised measured/recommended line when both ratios exist; otherwise null. */
+  contrastNote?: string | null;
+}
 export interface RuleSummary { ruleId: string; impact: string; help: string; helpUrl: string; wcag: string; elements: RuleElement[]; pages: number }
 export interface PageSummary { url: string; elements: number; rules: number }
 export interface ScanSummary {
@@ -22,7 +28,7 @@ export interface ScanSummary {
 /** Counts and groupings for a scan. Issues are matched to pages by page key (host without www, path without trailing slash),
  *  so older scans that stored requested URLs in scan_pages and final URLs in scan_issues add up too. */
 export function scanSummary(scanId: string): ScanSummary {
-  const issues = all<any>('SELECT page_url, rule_id, impact, help, help_url, wcag, target, html, fingerprint FROM scan_issues WHERE scan_id = ? ORDER BY id', scanId);
+  const issues = all<any>('SELECT page_url, rule_id, impact, help, help_url, wcag, target, html, fingerprint, contrast_ratio, contrast_expected, contrast_fg, contrast_bg FROM scan_issues WHERE scan_id = ? ORDER BY id', scanId);
   const pageRows = all<any>('SELECT url FROM scan_pages WHERE scan_id = ? AND error IS NULL ORDER BY url', scanId);
   const pages = new Map<string, { url: string; elements: number; rules: Set<string> }>();
   for (const p of pageRows) { const k = pageKey(p.url); if (!pages.has(k)) pages.set(k, { url: p.url, elements: 0, rules: new Set() }); }
@@ -32,7 +38,12 @@ export function scanSummary(scanId: string): ScanSummary {
     const p = pages.get(k) ?? { url: i.page_url, elements: 0, rules: new Set<string>() }; pages.set(k, p);
     p.elements++; p.rules.add(i.rule_id);
     const r = rules.get(i.rule_id) ?? { ruleId: i.rule_id, impact: i.impact, help: i.help, helpUrl: i.help_url, wcag: i.wcag ?? '', elements: [] as RuleElement[], pages: 0, pageKeys: new Set<string>() };
-    r.elements.push({ pageUrl: i.page_url, target: i.target, html: i.html ?? '', fingerprint: i.fingerprint }); r.pageKeys.add(k); rules.set(i.rule_id, r);
+    r.elements.push({
+      pageUrl: i.page_url, target: i.target, html: i.html ?? '', fingerprint: i.fingerprint,
+      contrastRatio: i.contrast_ratio ?? null, contrastExpected: i.contrast_expected ?? null,
+      contrastFg: i.contrast_fg ?? null, contrastBg: i.contrast_bg ?? null,
+      contrastNote: null, // filled by callers with a locale via withContrastNotes()
+    }); r.pageKeys.add(k); rules.set(i.rule_id, r);
   }
   const byRule = [...rules.values()].map(({ pageKeys, ...r }) => ({ ...r, pages: pageKeys.size }))
     .sort((a, b) => IMPACTS.indexOf(a.impact as any) - IMPACTS.indexOf(b.impact as any) || b.elements.length - a.elements.length || a.ruleId.localeCompare(b.ruleId));
@@ -77,3 +88,11 @@ export function guidance(r: RuleSummary, l: ReportLocale): Html {
 }
 export const ruleTitle = (r: RuleSummary, l: ReportLocale) => ruleHelp(r.ruleId, r.help, l);
 export const snippet = (s: string, n = 300) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+/** Attach locale-specific contrast notes to every element (mutates in place, returns same summary). */
+export function withContrastNotes(S: ScanSummary, l: ReportLocale): ScanSummary {
+  for (const r of S.byRule) for (const e of r.elements) {
+    e.contrastNote = formatContrastNote(e.contrastRatio ?? null, e.contrastExpected ?? null, l);
+  }
+  return S;
+}

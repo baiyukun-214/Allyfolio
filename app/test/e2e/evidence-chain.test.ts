@@ -154,3 +154,45 @@ test('verify-chain --anchor fails when an anchored scan within retention is dele
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+
+test('scan evidence chain: v3 includes contrast fields; v1/v2 still verify; v2 SELECT shape unchanged', () => {
+  db.run("INSERT INTO teams (id, name, created_at) VALUES ('tc3', 'T3', '2026-11-01')");
+  db.run("INSERT INTO sites (id, team_id, name, origin, verify_token, verified_at, verify_method, created_at) VALUES ('ec3', 'tc3', 'Shop', 'https://shop3.example', 't', '2026-11-01', 'dns', '2026-11-01')");
+  const i2 = { page_url: 'https://shop3.example/', rule_id: 'color-contrast', impact: 'serious', wcag: '1.4.3', help: 'Elements must meet minimum color contrast ratio thresholds', help_url: 'https://dequeuniversity.com/rules/axe/4.14/color-contrast', target: 'p#x', html: '<p id="x">x</p>', fingerprint: 'fpc' };
+  const rec2 = { id: 'v2only', site_id: 'ec3', kind: 'manual', finished_at: '2026-11-01T10:00:00Z', page_limit: 10, pages_scanned: 1, critical: 0, serious: 1, moderate: 0, minor: 0, new_issues: null, fixed_issues: null, crawl: null };
+  const pages = [{ url: 'https://shop3.example/', status: 200, error: null }];
+  const v2 = ev.evidenceHashV2(null, rec2, pages, [i2]);
+  db.run("INSERT INTO scans (id, site_id, kind, status, created_at, finished_at, pages_scanned, page_limit, serious, prev_hash, evidence_hash, hash_version) VALUES ('v2only','ec3','manual','done','2026-11-01','2026-11-01T10:00:00Z',1,10,1,NULL,?,2)", v2);
+  db.run('INSERT INTO scan_pages (scan_id, url, status, error) VALUES (?,?,?,?)', 'v2only', pages[0].url, 200, null);
+  db.run('INSERT INTO scan_issues (scan_id, page_url, rule_id, impact, wcag, help, help_url, target, html, fingerprint) VALUES (?,?,?,?,?,?,?,?,?,?)', 'v2only', ...Object.values(i2));
+  assert.equal(ev.verifyScanChain('ec3').ok, true);
+
+  const i3 = { ...i2, fingerprint: 'fpc3', contrast_ratio: 2.31, contrast_expected: 4.5, contrast_fg: '#bbbbbb', contrast_bg: '#ffffff' };
+  const rec3 = { id: 'v3new', site_id: 'ec3', kind: 'manual', finished_at: '2026-11-02T10:00:00Z', page_limit: 10, pages_scanned: 1, critical: 0, serious: 1, moderate: 0, minor: 0, new_issues: 1, fixed_issues: 0, crawl: null };
+  const v3 = ev.evidenceHashV3(v2, rec3, pages, [i3]);
+  // contrast fields must affect v3 hash
+  const v3b = ev.evidenceHashV3(v2, rec3, pages, [{ ...i3, contrast_ratio: 2.32 }]);
+  assert.notEqual(v3, v3b);
+  // but the same row without contrast still hashes as v2 when using v2
+  assert.equal(ev.evidenceHashV2(null, rec2, pages, [i2]), v2);
+
+  db.run("INSERT INTO scans (id, site_id, kind, status, created_at, finished_at, pages_scanned, page_limit, serious, new_issues, fixed_issues, prev_hash, evidence_hash, hash_version) VALUES ('v3new','ec3','manual','done','2026-11-02','2026-11-02T10:00:00Z',1,10,1,1,0,?,?,3)", v2, v3);
+  db.run('INSERT INTO scan_pages (scan_id, url, status, error) VALUES (?,?,?,?)', 'v3new', pages[0].url, 200, null);
+  db.run('INSERT INTO scan_issues (scan_id, page_url, rule_id, impact, wcag, help, help_url, target, html, fingerprint, contrast_ratio, contrast_expected, contrast_fg, contrast_bg) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    'v3new', i3.page_url, i3.rule_id, i3.impact, i3.wcag, i3.help, i3.help_url, i3.target, i3.html, i3.fingerprint, i3.contrast_ratio, i3.contrast_expected, i3.contrast_fg, i3.contrast_bg);
+  const r = ev.verifyScanChain('ec3');
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(r.versions, { v2: 1, v3: 1 });
+  assert.equal(r.head, v3);
+
+  // Tampering a contrast field on a v3 row breaks the chain (after dropping immutability trigger)
+  db.run('DROP TRIGGER IF EXISTS issues_no_update');
+  db.run('DROP TRIGGER IF EXISTS scans_no_update_done');
+  db.run("UPDATE scan_issues SET contrast_ratio = 9.99 WHERE scan_id = 'v3new'");
+  assert.equal(ev.verifyScanChain('ec3').ok, false);
+  db.run("UPDATE scan_issues SET contrast_ratio = 2.31 WHERE scan_id = 'v3new'");
+  assert.equal(ev.verifyScanChain('ec3').ok, true);
+  // v2 row still verifies under v2 even if someone adds contrast columns (NULL) — SELECT shape excludes them
+  assert.equal(ev.verifyScanChain('ec3').ok, true);
+});
