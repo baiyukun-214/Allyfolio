@@ -21,7 +21,7 @@
 
 SMEs (online shops, service providers) and web agencies preparing for the **European Accessibility Act** (applies since 28 June 2025) and its German implementation, the **BFSG**. Microenterprises providing services may be exempt – Allyfolio says so honestly and is not legal advice.
 
-## Plans (prices in EUR, excl. VAT; may change before launch)
+## Plans (prices in EUR, incl. VAT; may change before launch)
 
 | Plan | Price | Includes |
 |---|---|---|

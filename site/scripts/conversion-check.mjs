@@ -27,7 +27,7 @@ const agency = html('de/fuer-agenturen.html');
 must(agency, /lang="de"/, 'agency lang');
 must(agency, /Für Agenturen|Barrierefreiheits-Monitoring für Agenturen/, 'agency heading');
 must(agency, /99\s*€|€99|99 €/, 'agency price');
-must(agency, /zzgl\.\s*MwSt/, 'agency VAT');
+must(agency, /inkl\.\s*MwSt/, 'agency VAT');
 must(agency, /Paddle/, 'agency MoR');
 must(agency, /30/, 'agency refund window');
 must(agency, /\/samples\/allyfolio-beispielbericht-de\.pdf/, 'std sample link');
@@ -120,9 +120,9 @@ if (checkout) {
   must(deScan, /plan=starter/, 'de freescan starter plan');
   must(deScan, /plan=oneoff/, 'de freescan one-off plan');
   must(deScan, /19\s*€\/Monat|€19\/Monat|19 €\/Monat/, 'de freescan starter price');
-  must(deScan, /Diese Website überwachen — 19 €\/Monat, zzgl\. MwSt\./, 'de freescan German starter CTA + VAT');
+  must(deScan, /Diese Website überwachen — 19 €\/Monat, inkl\. MwSt\./, 'de freescan German starter CTA + VAT');
   if (/this site überwachen/i.test(deScan)) fail('de freescan: English fallback “this site” must not appear in the German CTA');
-  must(deScan, /Einmal-Bericht — 49 €, zzgl\. MwSt\./, 'de freescan German one-off CTA + VAT');
+  must(deScan, /Einmal-Bericht — 49 €, inkl\. MwSt\./, 'de freescan German one-off CTA + VAT');
   must(enScan, /Monitor this site — €19\/mo/, 'en freescan English starter CTA unchanged');
 } else {
   if (/id="oneoff-cta"/.test(enScan) || /id="oneoff-cta"/.test(deScan)) fail('freescan: must not render oneoff CTA when checkout is closed');
@@ -181,7 +181,7 @@ must(bfsg, /\/samples\/allyfolio-beispielbericht-de\.pdf/, 'bfsg std sample');
 must(bfsg, /\/samples\/allyfolio-whitelabel-beispielbericht-de\.pdf/, 'bfsg wl sample');
 must(bfsg, /Agency-Tarif/, 'bfsg agency tariff label');
 must(bfsg, /99\s*€|99&nbsp;€|€99/, 'bfsg agency price');
-must(bfsg, /zzgl\.\s*MwSt/, 'bfsg VAT');
+must(bfsg, /inkl\.\s*MwSt/, 'bfsg VAT');
 if (BANNED.test(bfsg)) fail('bfsg: forbidden wording');
 
 const enBfsg = html('bfsg.html');
@@ -228,7 +228,7 @@ for (const [file, needle, ...res] of GUIDES) {
   must(body, /\/samples\/allyfolio-beispielbericht-de\.pdf/, `${file} std PDF`);
   must(body, /\/samples\/allyfolio-whitelabel-beispielbericht-de\.pdf/, `${file} wl PDF`);
   must(body, /Agency-Tarif/, `${file} Agency-Tarif label`);
-  must(body, /zzgl\.\s*MwSt/, `${file} VAT`);
+  must(body, /inkl\.\s*MwSt/, `${file} VAT`);
   for (const re of res) must(body, re, `${file} ${re}`);
   if (BANNED.test(body)) fail(`${file}: forbidden wording`);
 }
@@ -245,7 +245,7 @@ must(bfsgCheck, /kein vollständiges Audit der gesamten Website/, 'bfsg-check li
 if (checkout) {
   must(bfsgCheck, /plan=starter/, 'bfsg-check starter plan link');
   must(bfsgCheck, /plan=oneoff/, 'bfsg-check one-off plan link');
-  must(bfsgCheck, /Diese Website überwachen — 19 €\/Monat, zzgl\. MwSt\./, 'bfsg-check German starter CTA + VAT');
+  must(bfsgCheck, /Diese Website überwachen — 19 €\/Monat, inkl\. MwSt\./, 'bfsg-check German starter CTA + VAT');
 }
 // Form must be in the hero, before the legal-disclaimer / article body (not only a jump to /de/free-scan).
 {
@@ -285,7 +285,7 @@ if (BANNED.test(statement)) fail('statement: forbidden wording');
 for (const [file, label] of [['de.html', 'de home'], ['de/pricing.html', 'de pricing'], ['de/fuer-agenturen.html', 'de agencies'], ['de/free-scan.html', 'de freescan'], ['de/bfsg-check.html', 'de bfsg-check']]) {
   const body = html(file);
   if (/€(?:19|39|49|99)/.test(body)) fail(`${label}: German pages must use "19 €" style, not "€19"`);
-  must(body, /zzgl\.\s*MwSt/, `${label} VAT`);
+  must(body, /inkl\.\s*MwSt/, `${label} VAT`);
 }
 must(html('de.html'), /19\s*€/, 'de home 19 €');
 must(html('de/pricing.html'), /19\s*€/, 'de pricing 19 €');

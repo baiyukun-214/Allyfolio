@@ -42,6 +42,6 @@ export const bfsgFaqs: { q: string; a: string }[] = [
   },
   {
     q: 'Was bietet Allyfolio Agenturen?',
-    a: 'Im Agency-Tarif (99 €/Monat, zzgl. MwSt.) können Agenturen bis zu 15 Kundenwebsites überwachen, White-Label-PDF-Berichte im eigenen Branding erstellen, Kunden in Arbeitsbereiche gruppieren und zeitgesteuerte Berichte auch auf Deutsch versenden. App und Daten werden in Deutschland gehostet (Hetzner, Falkenstein). Innerhalb von 30 Tagen nach jeder Zahlung ist auf Anfrage eine volle Rückerstattung möglich.',
+    a: 'Im Agency-Tarif (99 €/Monat, inkl. MwSt.) können Agenturen bis zu 15 Kundenwebsites überwachen, White-Label-PDF-Berichte im eigenen Branding erstellen, Kunden in Arbeitsbereiche gruppieren und zeitgesteuerte Berichte auch auf Deutsch versenden. App und Daten werden in Deutschland gehostet (Hetzner, Falkenstein). Innerhalb von 30 Tagen nach jeder Zahlung ist auf Anfrage eine volle Rückerstattung möglich.',
   },
 ];
