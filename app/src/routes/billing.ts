@@ -138,7 +138,7 @@ export async function billingRoutes(app: FastifyInstance) {
           ${cur ? html`<p class="pill ok">${B.currentPill}</p>` : !owner ? '' : t.billing_subscription_id
             ? html`<form method="post" action="/app/billing/change">${csrfField(req)}<input type="hidden" name="plan" value="${id}">
               <button class="btn ${rank(id) > rank(t.plan) ? 'btn-primary' : 'btn-secondary'}" type="submit" ${ready ? '' : 'disabled'}>${rank(id) > rank(t.plan) ? B.upgrade : B.downgrade} <span class="sr-only">${pn(id)}</span></button></form>`
-            : buy(id, B.choose + ' ' + pn(id), 'btn-primary')}
+            : buy(id, B.choose(pn(id)), 'btn-primary')}
         </div>`; })}</div>
       <h2>${B.oneoffH}</h2>
       <div class="card row between"><p style="margin:0">${B.oneoff(eur(ONE_OFF.priceCents))}</p>${owner ? buy('oneoff', B.buyOneoff, 'btn-secondary') : ''}</div>

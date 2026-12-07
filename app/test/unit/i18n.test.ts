@@ -59,6 +59,24 @@ test('German UI strings are actually German on core surfaces', () => {
   assert.notEqual(D.auth.magicBtn, E.auth.magicBtn);
   assert.notEqual(D.mon.scanNow, E.mon.scanNow);
 });
+test('planPill skips the plan/Tarif suffix for none, keeps it for paid plans; Chinese unchanged', () => {
+  assert.equal(t('en').dash.planPill(t('en').plans.none, 0, 1), 'No plan · 0/1 site');
+  assert.equal(t('en').dash.planPill(t('en').plans.starter, 0, 1), 'Starter plan · 0/1 site');
+  assert.equal(t('de').dash.planPill(t('de').plans.none, 0, 1), 'Kein Tarif · 0/1 Website');
+  assert.equal(t('de').dash.planPill(t('de').plans.starter, 0, 1), 'Starter-Tarif · 0/1 Website');
+  assert.equal(t('zh-CN').dash.planPill(t('zh-CN').plans.none, 0, 1), '未选方案 · 0/1 个网站');
+  assert.equal(t('zh-CN').dash.planPill(t('zh-CN').plans.starter, 0, 1), '入门版 · 0/1 个网站');
+  assert.doesNotMatch(t('en').dash.planPill(t('en').plans.none, 0, 1), /plan plan/);
+  assert.doesNotMatch(t('de').dash.planPill(t('de').plans.none, 0, 1), /Tarif-Tarif/);
+});
+test('billing choose button order is natural per locale', () => {
+  assert.equal(t('en').bill.choose('Starter'), 'Choose Starter');
+  assert.equal(t('de').bill.choose('Starter'), 'Starter wählen');
+  assert.equal(t('de').bill.choose('Business'), 'Business wählen');
+  assert.equal(t('de').bill.choose('Agency'), 'Agency wählen');
+  assert.equal(t('zh-CN').bill.choose('入门版'), '选择 入门版');
+  assert.doesNotMatch(t('de').bill.choose('Starter'), /^Wählen /);
+});
 test('automation note keeps the 57% caveat and manual review in all languages', () => {
   assert.match(t('en').automationNote, /57%.*manual review/s);
   assert.match(t('zh-CN').automationNote, /57%.*人工审查/s);

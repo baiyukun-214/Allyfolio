@@ -122,7 +122,7 @@ export function deUi(pl: Pl) {
     },
     dash: {
       sites: 'Websites',
-      planPill: (plan: string, used: number, max: number) => `${plan}-Tarif · ${used}/${max} ${pl(max, 'Website', 'Websites')}`,
+      planPill: (plan: string, used: number, max: number) => `${plan === 'Kein Tarif' ? plan : `${plan}-Tarif`} · ${used}/${max} ${pl(max, 'Website', 'Websites')}`,
       noPlanH: 'Noch kein Tarif.',
       noPlan: 'Fügen Sie eine Website hinzu und bestätigen Sie die Inhaberschaft, dann',
       noPlanLink: 'wählen Sie einen Tarif',
@@ -630,7 +630,7 @@ export function deUi(pl: Pl) {
       currentPill: 'Aktueller Tarif',
       upgrade: 'Jetzt upgraden',
       downgrade: 'Zum Periodenende downgraden',
-      choose: 'Wählen',
+      choose: (name: string) => `${name} wählen`,
       oneoffH: 'Einmal-Bericht',
       oneoff: (p: string) => `${p} – 1 Website, bis zu 100 Seiten, eine Prüfung und ein PDF-Bericht. Kein Abo.`,
       buyOneoff: 'Einmal-Bericht kaufen',
