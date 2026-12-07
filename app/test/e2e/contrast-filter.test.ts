@@ -26,13 +26,14 @@ before(async () => {
 });
 after(async () => { await closeBrowser(); server.close(); });
 
-test('scanPage: keep visible + below-fold contrast; drop display:none / opacity:0 / off-canvas; store ratios', async () => {
+test('scanPage: keep visible + fade-in + below-fold contrast; drop display:none / opacity:0 / off-canvas; store ratios', async () => {
   const r = await scanPage(base + '/');
   assert.ok(!r.error, r.error ?? "");
   const contrast = r.issues.filter((i) => i.ruleId === 'color-contrast');
   const targets = contrast.map((i) => i.target).join('\n');
 
   assert.ok(contrast.some((i) => /#visible-low/.test(i.target)), `visible kept: ${targets}`);
+  assert.ok(contrast.some((i) => /#fade-in-low/.test(i.target)), `fade-in end state kept: ${targets}`);
   assert.ok(contrast.some((i) => /#below-fold/.test(i.target)), `below-fold kept: ${targets}`);
   assert.ok(!contrast.some((i) => /#display-none/.test(i.target)), `display:none dropped: ${targets}`);
   assert.ok(!contrast.some((i) => /#opacity-zero/.test(i.target)), `opacity:0 dropped: ${targets}`);

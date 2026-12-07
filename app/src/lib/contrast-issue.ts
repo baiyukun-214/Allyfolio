@@ -86,13 +86,33 @@ export function formatContrastNote(
   return `measured about ${m}:1, recommended ${e}:1`;
 }
 
-/** Freeze CSS motion so axe sees resting styles, not mid-transition frames. */
+/**
+ * Jump CSS animations/transitions to their end state so axe sees resting styles.
+ * Do not use `animation: none` — that can leave fade-ins stuck at opacity:0 and
+ * cause visible contrast issues to be dropped by the visibility filter.
+ */
 export async function settleMotion(page: Page): Promise<void> {
   await page.emulateMedia({ reducedMotion: 'reduce' }).catch(() => {});
   await page.addStyleTag({
-    content: '*, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }',
+    content: `*, *::before, *::after {
+      animation-duration: 0s !important;
+      animation-delay: 0s !important;
+      animation-iteration-count: 1 !important;
+      animation-fill-mode: forwards !important;
+      transition-duration: 0s !important;
+      transition-delay: 0s !important;
+      scroll-behavior: auto !important;
+    }`,
   }).catch(() => {});
-  await page.waitForTimeout(250);
+  await page.evaluate(() => {
+    const finish = (anims: Animation[]) => {
+      for (const a of anims) {
+        try { a.finish(); } catch { /* already finished / not finishable */ }
+      }
+    };
+    finish(typeof document.getAnimations === 'function' ? document.getAnimations() : []);
+  }).catch(() => {});
+  await page.waitForTimeout(100);
 }
 
 /**

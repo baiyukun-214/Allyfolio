@@ -215,6 +215,7 @@ const hostFallback = lang === 'de' ? 'Diese Website' : 'this site';
         const item = el('li', 'rounded-lg bg-slate-50 p-3');
         const sel = el('p', 'text-xs text-muted'); sel.append(`${T.selector}: `, el('code', 'break-all text-ink', x.selector)); item.append(sel);
         if (x.html) { const pre = el('pre', 'mt-1 overflow-x-auto whitespace-pre-wrap break-all text-xs text-ink'); pre.append(el('code', '', x.html)); item.append(pre); }
+        if (x.contrastNote) item.append(el('p', 'mt-1 text-xs text-muted', x.contrastNote));
         ex.append(item);
       }
       if (r.count > r.examples.length) ex.append(el('li', 'text-xs text-muted', T.moreElements.replace('999', String(r.count - r.examples.length))));

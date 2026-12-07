@@ -6,10 +6,14 @@
   .low { color: #bbbbbb; background: #ffffff; }
   .offcanvas { position: fixed; left: -12000px; top: 0; width: 320px; padding: 8px; }
   .spacer { height: 2500px; }
+  @keyframes afFadeIn { from { opacity: 0; } to { opacity: 1; } }
+  /* 60s fade: cancelling the animation would leave opacity near 0; finishing must keep it visible. */
+  .fade-low { color: #bbbbbb; background: #ffffff; animation: afFadeIn 60s ease forwards; }
 </style>
 </head>
 <body>
   <p id="visible-low" class="low">Visible low contrast badge Neu</p>
+  <p id="fade-in-low" class="fade-low">Fade-in low contrast text</p>
   <p id="display-none" class="low" style="display:none">Hidden display none</p>
   <p id="opacity-zero" class="low" style="opacity:0">Hidden opacity zero</p>
   <div id="drawer" class="offcanvas low">Off-canvas drawer low contrast</div>
