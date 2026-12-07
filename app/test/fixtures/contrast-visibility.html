@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Contrast visibility fixture</title>
+<style>
+  body { margin: 0; font-family: sans-serif; }
+  .low { color: #bbbbbb; background: #ffffff; }
+  .offcanvas { position: fixed; left: -12000px; top: 0; width: 320px; padding: 8px; }
+  .spacer { height: 2500px; }
+</style>
+</head>
+<body>
+  <p id="visible-low" class="low">Visible low contrast badge Neu</p>
+  <p id="display-none" class="low" style="display:none">Hidden display none</p>
+  <p id="opacity-zero" class="low" style="opacity:0">Hidden opacity zero</p>
+  <div id="drawer" class="offcanvas low">Off-canvas drawer low contrast</div>
+  <div class="spacer" aria-hidden="true"></div>
+  <p id="below-fold" class="low">Below the fold low contrast text</p>
+</body>
+</html>

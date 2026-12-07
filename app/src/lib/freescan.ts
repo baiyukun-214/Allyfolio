@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { all, get, run } from '../db.ts';
 import { config } from '../config.ts';
 import { summarize, ruleHelp, type Issue } from './scanner.ts';
+import { formatContrastNote } from './contrast-issue.ts';
 import { ruleInfo, wcagLink } from './rule-info.ts';
 import { automatedScore } from './insights.ts';
 import { t, type Locale } from '../i18n.ts';
@@ -65,7 +66,15 @@ export function present(c: Cached, l: Locale, cached: boolean) {
     byImpact: s.byImpact.map((g) => ({ impact: g.impact, label: T.impacts[g.impact] ?? g.impact, count: g.count,
       rules: g.rules.map(({ ruleId, help, helpUrl, wcag, count }) => ({ ruleId, help: ruleHelp(ruleId, help, l), helpUrl, wcag, count,
         wcagLinks: wcag.map(wcagLink), info: ruleInfo(ruleId, l),
-        examples: (byRule.get(ruleId) ?? []).map((i) => ({ selector: i.target.slice(0, 300), html: i.html.slice(0, 300) })) })) })),
+        examples: (byRule.get(ruleId) ?? []).map((i) => {
+          const contrastNote = formatContrastNote(i.contrastRatio ?? null, i.contrastExpected ?? null, l);
+          return {
+            selector: i.target.slice(0, 300), html: i.html.slice(0, 300),
+            contrastRatio: i.contrastRatio ?? null, contrastExpected: i.contrastExpected ?? null,
+            contrastFg: i.contrastFg ?? null, contrastBg: i.contrastBg ?? null,
+            contrastNote,
+          };
+        }) })) })),
     note: T.automationNote,
   };
 }

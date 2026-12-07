@@ -9,7 +9,7 @@ import { IMPACTS, ruleHelp } from '../lib/scanner.ts';
 import { requireUser, render, back, ownSite, loc, T, fmtDate, localTime } from './guard.ts';
 import { t, scanError, PUBLIC_REPORT_LOCALES, pickerLocales, type Locale, type ReportLocale } from '../i18n.ts';
 import { bypassesVerification } from '../lib/verify.ts';
-import { scanSummary, coverageSection, guidance, ruleTitle, snippet } from '../lib/scanSummary.ts';
+import { scanSummary, withContrastNotes, coverageSection, guidance, ruleTitle, snippet } from '../lib/scanSummary.ts';
 /** Affected elements listed per rule on the scan page. */
 const APP_ELEMENTS = 200;
 import { automatedScore, weeklyTrend, totalIssues } from '../lib/insights.ts';
@@ -120,7 +120,7 @@ export async function monitoringRoutes(app: FastifyInstance) {
     const prev = get<any>("SELECT id FROM scans WHERE site_id = ? AND status = 'done' AND finished_at < ? ORDER BY finished_at DESC LIMIT 1", scan.site_id, scan.finished_at);
     const prevFps = new Set(prev ? all<any>('SELECT fingerprint FROM scan_issues WHERE scan_id = ?', prev.id).map((r) => r.fingerprint) : []);
     const fixed = prev ? all<any>('SELECT * FROM scan_issues WHERE scan_id = ? AND fingerprint NOT IN (SELECT fingerprint FROM scan_issues WHERE scan_id = ?)', prev.id, scan.id) : [];
-    const S = scanSummary(scan.id), C = Tx.cov;
+    const S = withContrastNotes(scanSummary(scan.id), l), C = Tx.cov;
     const newIn = (r: { elements: { fingerprint: string }[] }) => prev ? r.elements.filter((e) => !prevFps.has(e.fingerprint)).length : 0;
     const plan = planOf(ctx.team.plan);
     const d = M.diff(scan.new_issues, scan.fixed_issues);
@@ -144,7 +144,7 @@ export async function monitoringRoutes(app: FastifyInstance) {
           <p class="small muted" style="margin-top:8px">${r.wcag || M.bestPractice} · <code>${r.ruleId}</code></p>
           <div class="small">${guidance(r, l)}</div>
           <div class="table-wrap"><table><caption class="sr-only">${C.elementsCaption(ruleTitle(r, l))}</caption><thead><tr><th scope="col">${C.colPageUrl}</th><th scope="col">${C.colSelector}</th><th scope="col">${C.colHtml}</th></tr></thead><tbody>
-          ${r.elements.slice(0, APP_ELEMENTS).map((n) => html`<tr><td><a href="${n.pageUrl}">${n.pageUrl}</a></td><td><code>${n.target}</code></td><td><code class="snippet">${snippet(n.html, 600)}</code></td></tr>`)}</tbody></table></div>
+          ${r.elements.slice(0, APP_ELEMENTS).map((n) => html`<tr><td><a href="${n.pageUrl}">${n.pageUrl}</a></td><td><code>${n.target}</code></td><td><code class="snippet">${snippet(n.html, 600)}</code>${n.contrastNote ? html`<div class="small muted" data-contrast>${n.contrastNote}</div>` : ''}</td></tr>`)}</tbody></table></div>
           ${r.elements.length > APP_ELEMENTS ? html`<p class="small muted">${M.more(r.elements.length - APP_ELEMENTS)}</p>` : ''}
         </details>`; })}
       ${S.byPage.length ? html`<h2>${C.topPages}</h2><div class="table-wrap"><table><caption class="sr-only">${C.topPages}</caption><thead><tr><th scope="col">${M.colPage}</th><th scope="col">${C.colElements}</th><th scope="col">${C.colRules}</th></tr></thead><tbody>

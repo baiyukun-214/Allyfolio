@@ -4,10 +4,15 @@ import { createHash } from 'node:crypto';
 import { config } from '../config.ts';
 import { assertPublicHost, parsePublicUrl, UnsafeUrlError } from './ssrf.ts';
 import { dismissConsent } from './consent.ts';
+import { CONTRAST_RULE_IDS, extractContrastData, settleMotion, shouldDropInvisibleContrast } from './contrast-issue.ts';
 
 export type Impact = 'critical' | 'serious' | 'moderate' | 'minor';
 export const IMPACTS: Impact[] = ['critical', 'serious', 'moderate', 'minor'];
-export interface Issue { pageUrl: string; ruleId: string; impact: Impact; wcag: string[]; help: string; helpUrl: string; target: string; html: string; fingerprint: string }
+export interface Issue {
+  pageUrl: string; ruleId: string; impact: Impact; wcag: string[]; help: string; helpUrl: string; target: string; html: string; fingerprint: string;
+  /** Measured contrast ratio from axe (color-contrast); null/omitted on other rules or when axe had no number. */
+  contrastRatio?: number | null; contrastExpected?: number | null; contrastFg?: string | null; contrastBg?: string | null;
+}
 export interface PageResult { url: string; finalUrl: string; status: number | null; issues: Issue[]; links: string[]; error?: string }
 
 /** axe tags like "wcag111" → "1.1.1", "wcag2aa" → level. */
@@ -72,12 +77,26 @@ export async function scanPage(rawUrl: string, opts: { collectLinks?: boolean } 
     parsePublicUrl(finalUrl); // final URL after redirects must still be acceptable
     await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
     await dismissConsent(page).catch(() => {}); // best effort, capped at 2 s, never fails the scan
+    await settleMotion(page); // resting styles before axe (avoid mid-animation contrast hits)
     const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     const issues: Issue[] = [];
+    let droppedContrast = 0;
     for (const v of r.violations) for (const n of v.nodes) {
-      const target = n.target.map(String).join(' ');
-      issues.push({ pageUrl: finalUrl, ruleId: v.id, impact: (v.impact ?? 'minor') as Impact, wcag: wcagRefs(v.tags), help: v.help, helpUrl: v.helpUrl, target, html: (n.html ?? '').slice(0, 500), fingerprint: fingerprint(finalUrl, v.id, target) });
+      const targetParts = n.target.map(String);
+      const target = targetParts.join(' ');
+      const contrast = CONTRAST_RULE_IDS.has(v.id) ? extractContrastData(n) : null;
+      if (CONTRAST_RULE_IDS.has(v.id)) {
+        // Only filter contrast rules; other rules stay even if visually hidden (AT may still hit them).
+        if (await shouldDropInvisibleContrast(page, targetParts)) { droppedContrast++; continue; }
+      }
+      issues.push({
+        pageUrl: finalUrl, ruleId: v.id, impact: (v.impact ?? 'minor') as Impact, wcag: wcagRefs(v.tags), help: v.help, helpUrl: v.helpUrl,
+        target, html: (n.html ?? '').slice(0, 500), fingerprint: fingerprint(finalUrl, v.id, target),
+        contrastRatio: contrast?.contrastRatio ?? null, contrastExpected: contrast?.contrastExpected ?? null,
+        contrastFg: contrast?.contrastFg ?? null, contrastBg: contrast?.contrastBg ?? null,
+      });
     }
+    if (droppedContrast) console.info?.(`[scan] dropped ${droppedContrast} invisible contrast node(s) on ${finalUrl}`);
     let links: string[] = [];
     // Rendered DOM (after scripts ran), including open shadow roots; plus hreflang alternates and rel=next.
     if (opts.collectLinks) links = await page.locator('a[href], area[href], link[rel="alternate"][hreflang][href], link[rel="next"][href]').evaluateAll((els) => els.map((a) => (a as HTMLAnchorElement).href)).catch(() => []);
