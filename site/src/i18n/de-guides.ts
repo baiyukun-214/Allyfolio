@@ -41,7 +41,7 @@ export const deGuides: Record<DeGuideKey, DeGuide> = {
 <h3>Warum nach dem Launch eine regelmäßige Prüfung sinnvoll ist</h3>
 <p>Eine Website bleibt selten stehen. Neue Inhalte, Theme- oder Plugin-Updates, geänderte Formulare oder ein überarbeiteter Checkout können Fehler wieder einführen, die ein früherer Check bereits gefunden hatte. Ein einmaliges Ergebnis ist deshalb eine Momentaufnahme. Regelmäßige Scans helfen, typische maschinell erkennbare Regressionen früh zu sehen und Änderungen nachzuhalten.</p>
 <h2>Was Sie nach dem kostenlosen Check tun können</h2>
-<p>Wenn Sie über die einzelne Seite hinausgehen möchten, stehen drei klar getrennte Angebote zur Verfügung – jeweils zzgl. MwSt.:</p>
+<p>Wenn Sie über die einzelne Seite hinausgehen möchten, stehen drei klar getrennte Angebote zur Verfügung – jeweils inkl. MwSt.:</p>
 <ul>
 <li><strong>Starter, 19&nbsp;€/Monat:</strong> eine Website, bis zu 100 Seiten, wöchentliche Scans und PDF-Berichte. Laufendes Monitoring, monatlich kündbar. Volle Rückerstattung auf Anfrage innerhalb von 30 Tagen nach jeder Zahlung.</li>
 <li><strong>Einmal-Bericht, 49&nbsp;€ einmalig:</strong> eine Website, bis zu 100 Seiten, ein einzelner Scan und ein PDF-Bericht – ohne Abonnement.</li>
@@ -64,7 +64,7 @@ export const deGuides: Record<DeGuideKey, DeGuide> = {
       },
       {
         q: 'Was kosten die weiteren Tarife?',
-        a: 'Starter kostet 19 €/Monat, der Einmal-Bericht 49 € einmalig, der Agency-Tarif 99 €/Monat – jeweils zzgl. MwSt. White-Label-PDF-Berichte gehören zum Agency-Tarif. Innerhalb von 30 Tagen nach jeder Zahlung ist auf Anfrage eine volle Rückerstattung möglich. Bezahlte Tarife beginnen mit der ersten Zahlung.',
+        a: 'Starter kostet 19 €/Monat, der Einmal-Bericht 49 € einmalig, der Agency-Tarif 99 €/Monat – jeweils inkl. MwSt. White-Label-PDF-Berichte gehören zum Agency-Tarif. Innerhalb von 30 Tagen nach jeder Zahlung ist auf Anfrage eine volle Rückerstattung möglich. Bezahlte Tarife beginnen mit der ersten Zahlung.',
       },
     ],
   },
@@ -87,7 +87,7 @@ export const deGuides: Record<DeGuideKey, DeGuide> = {
 <h3>Was Allyfolio an einem Shopware-Shop prüft – und was nicht</h3>
 <p>Allyfolio ist <strong>kein Shopware-Plugin</strong> und ändert den Shop nicht. Der Scanner prüft öffentlich erreichbare Seiten auf dem bestätigten Host (im Monitoring nach Bestätigung der Inhaberschaft). Er sendet keine Formulare ab, meldet sich nicht an und folgt nicht auf andere Domains. Interne Administration, hinter einer Anmeldung liegende Strecken oder Inhalte außerhalb des Hosts liegen außerhalb dieses Umfangs.</p>
 <h2>Was Agenturen und Händler tun können</h2>
-<p>Für Teams, die mehrere Shopware-Shops betreuen, sind wiederholbare Prüfungen und nachvollziehbare Berichte oft praktischer als ein einmaliger Screenshot. Im <strong>Agency-Tarif (99&nbsp;€/Monat, zzgl. MwSt.)</strong> können Agenturen bis zu 15 Kundenwebsites überwachen und <strong>White-Label-PDF-Berichte</strong> im eigenen Branding erzeugen. Wer nur eine Site regelmäßig prüfen möchte, findet im Starter-Tarif (19&nbsp;€/Monat) oder im Einmal-Bericht (49&nbsp;€ einmalig) einen kleineren Einstieg. Mehr dazu unter <a href="/de/fuer-agenturen">Für Agenturen</a> und beim <a href="/de/bfsg-check">kostenlosen BFSG-Check</a>.</p>
+<p>Für Teams, die mehrere Shopware-Shops betreuen, sind wiederholbare Prüfungen und nachvollziehbare Berichte oft praktischer als ein einmaliger Screenshot. Im <strong>Agency-Tarif (99&nbsp;€/Monat, inkl. MwSt.)</strong> können Agenturen bis zu 15 Kundenwebsites überwachen und <strong>White-Label-PDF-Berichte</strong> im eigenen Branding erzeugen. Wer nur eine Site regelmäßig prüfen möchte, findet im Starter-Tarif (19&nbsp;€/Monat) oder im Einmal-Bericht (49&nbsp;€ einmalig) einen kleineren Einstieg. Mehr dazu unter <a href="/de/fuer-agenturen">Für Agenturen</a> und beim <a href="/de/bfsg-check">kostenlosen BFSG-Check</a>.</p>
 <p>App und Daten werden in Deutschland gehostet (Hetzner, Falkenstein). Zur Auftragsverarbeitung siehe den <a href="/de/avv">AVV</a>.</p>`,
     faqs: [
       {
@@ -104,7 +104,7 @@ export const deGuides: Record<DeGuideKey, DeGuide> = {
       },
       {
         q: 'Wie können Agenturen mehrere Shopware-Shops überwachen?',
-        a: 'Im Agency-Tarif (99 €/Monat, zzgl. MwSt.) lassen sich bis zu 15 Kundenwebsites überwachen und White-Label-PDF-Berichte im Agentur-Branding erstellen. Innerhalb von 30 Tagen nach jeder Zahlung ist auf Anfrage eine volle Rückerstattung möglich.',
+        a: 'Im Agency-Tarif (99 €/Monat, inkl. MwSt.) lassen sich bis zu 15 Kundenwebsites überwachen und White-Label-PDF-Berichte im Agentur-Branding erstellen. Innerhalb von 30 Tagen nach jeder Zahlung ist auf Anfrage eine volle Rückerstattung möglich.',
       },
     ],
   },
@@ -126,8 +126,8 @@ export const deGuides: Record<DeGuideKey, DeGuide> = {
 <p>Allyfolio prüft <strong>öffentlich erreichbare Seiten auf dem bestätigten Host</strong> (zum Beispiel Startseite, Produkt- und Collection-Seiten, Warenkorb oder redaktionelle Seiten, soweit sie ohne Anmeldung auf derselben Domain erreichbar sind). Der Scanner sendet keine Formulare ab, führt keine Käufe aus und folgt nicht auf andere Domains.</p>
 <p>Der <strong>Shopify-Checkout</strong> liegt je nach Einrichtung ganz oder teilweise auf einer von Shopify betriebenen Domain oder in einem von Shopify kontrollierten Ablauf. Diese Strecken sind oft <strong>kein Bestandteil desselben Scans</strong>. Sie müssen gesondert betrachtet werden – automatisiert, soweit öffentlich erreichbar, und in jedem Fall auch manuell. Allyfolio behauptet nicht, den gesamten Checkout jedes Shopify-Shops abzudecken.</p>
 <h2>Kontinuierliche Prüfung statt einer Momentaufnahme</h2>
-<p>Wer nach einem Theme-Wechsel oder einer neuen App nur einmal prüft, sieht den Zustand dieses Tages. Ein wöchentlicher oder täglicher Scan der öffentlich erreichbaren Shop-Seiten macht typische Rückfälle sichtbarer. Den Einstieg bildet der <a href="/de/bfsg-check">kostenlose Check einer einzelnen Seite</a>. Für eine Site stehen Starter (19&nbsp;€/Monat) und der Einmal-Bericht (49&nbsp;€ einmalig) zur Verfügung, jeweils zzgl. MwSt.</p>
-<p>Agenturen, die mehrere Shopify-Shops betreuen, finden im <strong>Agency-Tarif (99&nbsp;€/Monat, zzgl. MwSt.)</strong> White-Label-PDF-Berichte im eigenen Branding und Kunden-Arbeitsbereiche. Details: <a href="/de/fuer-agenturen">Für Agenturen</a>. App und Daten laufen in Deutschland (Hetzner, Falkenstein); siehe auch den <a href="/de/avv">AVV</a>.</p>`,
+<p>Wer nach einem Theme-Wechsel oder einer neuen App nur einmal prüft, sieht den Zustand dieses Tages. Ein wöchentlicher oder täglicher Scan der öffentlich erreichbaren Shop-Seiten macht typische Rückfälle sichtbarer. Den Einstieg bildet der <a href="/de/bfsg-check">kostenlose Check einer einzelnen Seite</a>. Für eine Site stehen Starter (19&nbsp;€/Monat) und der Einmal-Bericht (49&nbsp;€ einmalig) zur Verfügung, jeweils inkl. MwSt.</p>
+<p>Agenturen, die mehrere Shopify-Shops betreuen, finden im <strong>Agency-Tarif (99&nbsp;€/Monat, inkl. MwSt.)</strong> White-Label-PDF-Berichte im eigenen Branding und Kunden-Arbeitsbereiche. Details: <a href="/de/fuer-agenturen">Für Agenturen</a>. App und Daten laufen in Deutschland (Hetzner, Falkenstein); siehe auch den <a href="/de/avv">AVV</a>.</p>`,
     faqs: [
       {
         q: 'Fällt ein Shopify-Shop unter das BFSG?',
@@ -143,7 +143,7 @@ export const deGuides: Record<DeGuideKey, DeGuide> = {
       },
       {
         q: 'Was unterscheidet den Einmal-Bericht von der laufenden Überwachung?',
-        a: 'Der Einmal-Bericht (49 € einmalig, zzgl. MwSt.) enthält einen einzelnen Scan und ein PDF. Starter (19 €/Monat) und der Agency-Tarif (99 €/Monat, zzgl. MwSt.) prüfen wiederholt und halten Änderungen nach. White-Label-Berichte gehören zum Agency-Tarif. Ein Scan ersetzt keine manuelle Bewertung.',
+        a: 'Der Einmal-Bericht (49 € einmalig, inkl. MwSt.) enthält einen einzelnen Scan und ein PDF. Starter (19 €/Monat) und der Agency-Tarif (99 €/Monat, inkl. MwSt.) prüfen wiederholt und halten Änderungen nach. White-Label-Berichte gehören zum Agency-Tarif. Ein Scan ersetzt keine manuelle Bewertung.',
       },
     ],
   },
@@ -165,7 +165,7 @@ export const deGuides: Record<DeGuideKey, DeGuide> = {
 <h2>DSGVO und Hosting in der EU</h2>
 <p>Wer ein Drittskript einbindet, überträgt in der Regel Nutzungsdaten an den Anbieter dieses Skripts. Das wirft Fragen nach Verantwortlichkeit, Auftragsverarbeitung und Speicherort auf – unabhängig vom konkreten Produkt. Allyfolio scannt öffentlich erreichbare Seiten, speichert Ergebnisse für den Kunden und hostet App, Datenbank und Backups bei der <strong>Hetzner Online GmbH in Falkenstein, Deutschland</strong>. Die Website kann über Cloudflare ausgeliefert werden. Zahlungen wickelt Paddle als Merchant of Record ab. Einzelheiten stehen in der <a href="/de/privacy">Datenschutzerklärung</a> und im <a href="/de/avv">Auftragsverarbeitungsvertrag (AVV)</a>.</p>
 <h2>Was Allyfolio stattdessen anbietet</h2>
-<p>Allyfolio prüft Seiten, hält typische maschinell erkennbare Fehler nach und erzeugt PDF-Berichte. Der Einstieg ist der <a href="/de/bfsg-check">kostenlose Scan einer einzelnen Seite</a>. Für laufende Überwachung gibt es Starter (19&nbsp;€/Monat) und den <strong>Agency-Tarif (99&nbsp;€/Monat, zzgl. MwSt.)</strong> mit <strong>White-Label-PDF-Berichten</strong> im Agentur-Branding; ein Einmal-Bericht kostet 49&nbsp;€. Details für Agenturen: <a href="/de/fuer-agenturen">Für Agenturen</a>. Das ist ein Werkzeug für Tests und Dokumentation, keine Rechtsberatung und kein Ersatz für die Arbeit am Quellcode.</p>`,
+<p>Allyfolio prüft Seiten, hält typische maschinell erkennbare Fehler nach und erzeugt PDF-Berichte. Der Einstieg ist der <a href="/de/bfsg-check">kostenlose Scan einer einzelnen Seite</a>. Für laufende Überwachung gibt es Starter (19&nbsp;€/Monat) und den <strong>Agency-Tarif (99&nbsp;€/Monat, inkl. MwSt.)</strong> mit <strong>White-Label-PDF-Berichten</strong> im Agentur-Branding; ein Einmal-Bericht kostet 49&nbsp;€. Details für Agenturen: <a href="/de/fuer-agenturen">Für Agenturen</a>. Das ist ein Werkzeug für Tests und Dokumentation, keine Rechtsberatung und kein Ersatz für die Arbeit am Quellcode.</p>`,
     faqs: [
       {
         q: 'Warum ersetzen Overlay-Widgets keine Nachbesserung im Code?',
@@ -181,7 +181,7 @@ export const deGuides: Record<DeGuideKey, DeGuide> = {
       },
       {
         q: 'Was bietet Allyfolio anstelle eines Overlays?',
-        a: 'Regelmäßige automatisierte Prüfung öffentlich erreichbarer Seiten, nachvollziehbare Scan-Historie und PDF-Berichte. White-Label-Berichte gehören zum Agency-Tarif (99 €/Monat, zzgl. MwSt.). Der Einstieg ist der kostenlose Scan einer einzelnen Seite. Das ersetzt weder die Arbeit am Code noch eine manuelle Bewertung.',
+        a: 'Regelmäßige automatisierte Prüfung öffentlich erreichbarer Seiten, nachvollziehbare Scan-Historie und PDF-Berichte. White-Label-Berichte gehören zum Agency-Tarif (99 €/Monat, inkl. MwSt.). Der Einstieg ist der kostenlose Scan einer einzelnen Seite. Das ersetzt weder die Arbeit am Code noch eine manuelle Bewertung.',
       },
     ],
   },

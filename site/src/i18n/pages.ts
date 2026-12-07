@@ -67,7 +67,7 @@ const base: Record<'en' | 'zh-CN', Pages> = {
 <h2>What Allyfolio does</h2>
 <p>Allyfolio runs scheduled automated accessibility checks (axe-core in real browsers, against WCAG 2.2 success criteria) on the pages you choose, keeps a timestamped history of every scan and fix, and creates PDF reports and a draft accessibility statement. Automated testing finds roughly 57% of accessibility issues (<a href="${DEQUE}">Deque study</a>), so manual review by people is still needed. Allyfolio does not provide an overlay widget.</p>
 <h2>Plans</h2>
-<p>Starter €19/month, Business €39/month, Agency €99/month, or a one-off report for €49 (one-time). PDF reports are included on all plans. Prices exclude VAT; see <a href="/pricing">pricing</a>. Payments, invoices and EU VAT are handled by Paddle.com Market Ltd as Merchant of Record.</p>
+<p>Starter €19/month, Business €39/month, Agency €99/month, or a one-off report for €49 (one-time). PDF reports are included on all plans. Prices include VAT; see <a href="/pricing">pricing</a>. Payments, invoices and EU VAT are handled by Paddle.com Market Ltd as Merchant of Record.</p>
 <h2>Who we are</h2>
 <p>Allyfolio is operated by Xiamen Miaoerduo Trading Co., Ltd. (see the <a href="/imprint">imprint</a>).</p>
 <h2>Contact</h2>
@@ -135,7 +135,7 @@ const base: Record<'en' | 'zh-CN', Pages> = {
 <h2>5. Prices, payment and cancellation</h2>
 <p>Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders. <strong>Paddle.com Market Ltd</strong> handles payments, invoices and EU VAT, and <a href="${PADDLE_TERMS}">Paddle’s buyer terms</a> also apply to the purchase.</p>
 <ul>
-<li>Current prices (in euros, excluding VAT): Starter €19/month, Business €39/month, Agency €99/month; one-off report €49 (one-time payment, covering a single scan of one site with up to 100 pages). PDF reports are included on all plans. See <a href="/pricing">pricing</a>.</li>
+<li>Current prices (in euros, including VAT): Starter €19/month, Business €39/month, Agency €99/month; one-off report €49 (one-time payment, covering a single scan of one site with up to 100 pages). PDF reports are included on all plans. See <a href="/pricing">pricing</a>.</li>
 <li>Subscriptions are billed monthly in advance and renew automatically each month until cancelled. You can cancel at any time in the Billing section of the app with effect from the end of the current billing period; there is no minimum term.</li>
 <li>Upgrades take effect immediately and are charged pro rata; downgrades take effect at the next billing period.</li>
 <li>Refunds: you can request a full refund within 30 days of any payment. See our <a href="/refund">refund policy</a>.</li>
@@ -238,7 +238,7 @@ const base: Record<'en' | 'zh-CN', Pages> = {
 <h2>Allyfolio 的作用</h2>
 <p>Allyfolio 按计划对您选择的页面进行自动化无障碍检查（在真实浏览器中运行 axe-core，依据 WCAG 2.2 成功标准），保存每次扫描和修复的带时间戳历史，并生成 PDF 报告和无障碍声明草稿。根据 <a href="${DEQUE}">Deque 的研究</a>，自动化测试大约只能发现 57% 的无障碍问题，因此仍需要人工审查。Allyfolio 不提供覆盖层插件。</p>
 <h2>方案</h2>
-<p>入门版 €19/月，商业版 €39/月，代理商版 €99/月，或一次性付费 €49 的单次报告。所有方案均包含 PDF 报告。价格不含增值税；详见<a href="/zh/pricing">价格</a>。付款、发票和欧盟增值税由 Paddle.com Market Ltd 作为记录商户（Merchant of Record）处理。</p>
+<p>入门版 €19/月，商业版 €39/月，代理商版 €99/月，或一次性付费 €49 的单次报告。所有方案均包含 PDF 报告。价格含增值税；详见<a href="/zh/pricing">价格</a>。付款、发票和欧盟增值税由 Paddle.com Market Ltd 作为记录商户（Merchant of Record）处理。</p>
 <h2>运营方</h2>
 <p>Allyfolio 由厦门妙尔多商贸有限公司（Xiamen Miaoerduo Trading Co., Ltd.）运营（详见<a href="/zh/imprint">网站信息</a>）。</p>
 <h2>联系我们</h2>
@@ -306,7 +306,7 @@ const base: Record<'en' | 'zh-CN', Pages> = {
 <h2>5. 价格、付款和取消</h2>
 <p>我们的订单流程由我们的在线经销商 Paddle.com 执行。Paddle.com 是我们所有订单的记录商户（Merchant of Record）。<strong>Paddle.com Market Ltd</strong> 负责付款、发票和欧盟增值税；购买时同样适用 <a href="${PADDLE_TERMS}">Paddle 的买方条款</a>。</p>
 <ul>
-<li>当前价格（欧元，不含增值税）：入门版 €19/月，商业版 €39/月，代理商版 €99/月；单次报告 €49（一次性付款，包含对一个网站最多 100 个页面的一次扫描）。所有方案均包含 PDF 报告。详见<a href="/zh/pricing">价格</a>。</li>
+<li>当前价格（欧元，含增值税）：入门版 €19/月，商业版 €39/月，代理商版 €99/月；单次报告 €49（一次性付款，包含对一个网站最多 100 个页面的一次扫描）。所有方案均包含 PDF 报告。详见<a href="/zh/pricing">价格</a>。</li>
 <li>订阅按月预付，并每月自动续订，直至取消。您可以随时在应用的“账单”页面取消，自当前计费周期结束时生效；没有最短合约期。</li>
 <li>升级立即生效并按比例收费；降级自下一个计费周期生效。</li>
 <li>退款：您可以在任何一笔付款后的 30 天内申请全额退款。详见我们的<a href="/zh/refund">退款政策</a>。</li>
@@ -474,7 +474,7 @@ ${NOTE('/terms')}
 <h2>5. Preise, Zahlung und Kündigung</h2>
 <p>Unser Bestellprozess wird von unserem Online-Wiederverkäufer Paddle.com durchgeführt. Paddle.com ist Merchant of Record für alle unsere Bestellungen. <strong>Paddle.com Market Ltd</strong> wickelt Zahlungen, Rechnungen und EU-Umsatzsteuer ab; für den Kauf gelten zusätzlich die <a href="${PADDLE_TERMS}" hreflang="en">Käuferbedingungen von Paddle</a>.</p>
 <ul>
-<li>Aktuelle Preise (in Euro, zzgl. MwSt.): Starter 19 €/Monat, Business 39 €/Monat, Agency 99 €/Monat; Einmal-Bericht 49 € (einmalige Zahlung für einen einzelnen Scan einer Website mit bis zu 100 Seiten). PDF-Berichte sind in allen Tarifen enthalten. Siehe <a href="/de/pricing">Preise</a>.</li>
+<li>Aktuelle Preise (in Euro, inkl. MwSt.): Starter 19 €/Monat, Business 39 €/Monat, Agency 99 €/Monat; Einmal-Bericht 49 € (einmalige Zahlung für einen einzelnen Scan einer Website mit bis zu 100 Seiten). PDF-Berichte sind in allen Tarifen enthalten. Siehe <a href="/de/pricing">Preise</a>.</li>
 <li>Abonnements werden monatlich im Voraus abgerechnet und verlängern sich jeden Monat automatisch, bis sie gekündigt werden. Sie können jederzeit im Bereich „Abrechnung“ der App zum Ende des laufenden Abrechnungszeitraums kündigen; es gibt keine Mindestlaufzeit.</li>
 <li>Upgrades gelten sofort und werden anteilig berechnet; Downgrades gelten ab dem nächsten Abrechnungszeitraum.</li>
 <li>Rückerstattung: Innerhalb von 30 Tagen nach jeder Zahlung können Sie eine vollständige Rückerstattung beantragen. Siehe <a href="/de/refund">Rückerstattung</a>.</li>
